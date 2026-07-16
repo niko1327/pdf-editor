@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg-0: #f4f3f0;
+  --bg-1: #ffffff;
+  --bg-2: #ebe9e4;
+  --bg-3: #dedad2;
+  --ink-0: #16151a;
+  --ink-1: #45443f;
+  --ink-2: #837f74;
+  --line: #d8d4cb;
+  --accent: #b5560c;
+  --accent-ink: #fff7ee;
+  --accent-soft: #f2dcc4;
+  --canvas-well: #c9c5bb;
+  --danger: #b0362c;
+  --focus-ring: #b5560c;
+
+  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg-0: #131316;
+  --bg-1: #1b1b1f;
+  --bg-2: #222226;
+  --bg-3: #2c2c31;
+  --ink-0: #f3f1ea;
+  --ink-1: #c8c4b8;
+  --ink-2: #83807a;
+  --line: #333338;
+  --accent: #e08a3e;
+  --accent-ink: #1a1206;
+  --accent-soft: #3a2c1a;
+  --canvas-well: #0e0e10;
+  --danger: #e2665a;
+  --focus-ring: #e08a3e;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg-0: #131316;
+    --bg-1: #1b1b1f;
+    --bg-2: #222226;
+    --bg-3: #2c2c31;
+    --ink-0: #f3f1ea;
+    --ink-1: #c8c4b8;
+    --ink-2: #83807a;
+    --line: #333338;
+    --accent: #e08a3e;
+    --accent-ink: #1a1206;
+    --accent-soft: #3a2c1a;
+    --canvas-well: #0e0e10;
+    --danger: #e2665a;
+    --focus-ring: #e08a3e;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  background: var(--bg-0);
+  color: var(--ink-0);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum';
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--bg-3);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

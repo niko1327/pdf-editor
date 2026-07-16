@@ -1,0 +1,53 @@
+.text-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.text-layer__run {
+  position: absolute;
+  border-radius: 2px;
+}
+
+.text-layer__editbox-anchor {
+  position: absolute;
+}
+
+.text-layer__run--interactive {
+  pointer-events: auto;
+  cursor: text;
+}
+
+.text-layer__run--interactive:hover {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 1px;
+}
+
+.text-layer__run--edited {
+  pointer-events: auto;
+}
+
+.text-layer__text {
+  display: block;
+  line-height: 1;
+  white-space: pre;
+}
+
+.text-layer__editbox {
+  position: absolute;
+  z-index: 40;
+  pointer-events: auto;
+  padding: 2px 4px;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg-1);
+  color: var(--ink-0);
+  line-height: 1.2;
+  resize: both;
+  overflow: auto;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.35);
+}
+
+.text-layer__editbox:focus {
+  outline: none;
+}

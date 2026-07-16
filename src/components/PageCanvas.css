@@ -1,0 +1,29 @@
+.page-canvas {
+  position: relative;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 12px 32px -14px rgba(0, 0, 0, 0.35);
+  border-radius: 3px;
+}
+
+.page-canvas__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.page-canvas__blank {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
+.page-canvas__number {
+  position: absolute;
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--ink-2);
+  pointer-events: none;
+}
