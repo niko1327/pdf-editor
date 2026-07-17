@@ -39,6 +39,8 @@ interface DocumentState {
   zoom: number;
   selectedId: string | null;
   activePageId: string | null;
+  selectedPageIds: string[];
+  lastClickedPageId: string | null;
   theme: 'light' | 'dark';
   isSaving: boolean;
   isLoading: boolean;
@@ -82,6 +84,13 @@ interface DocumentState {
   deletePage: (pageId: string) => void;
   duplicatePage: (pageId: string) => void;
   insertBlankPage: (afterPageId: string | null, width: number, height: number) => void;
+
+  togglePageSelection: (pageId: string, rangeSelect: boolean) => void;
+  selectAllPages: () => void;
+  clearPageSelection: () => void;
+  deleteSelectedPages: () => void;
+  rotateSelectedPages: (deltaDeg: 90 | 180 | 270) => void;
+  duplicateSelectedPages: () => void;
 }
 
 export const useDocStore = create<DocumentState>()(
@@ -95,6 +104,8 @@ export const useDocStore = create<DocumentState>()(
     zoom: 1,
     selectedId: null,
     activePageId: null,
+    selectedPageIds: [],
+    lastClickedPageId: null,
     theme: (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') as 'light' | 'dark',
     isSaving: false,
     isLoading: false,
@@ -118,6 +129,8 @@ export const useDocStore = create<DocumentState>()(
         s.future = [];
         s.selectedId = null;
         s.activePageId = pages[0]?.id ?? null;
+        s.selectedPageIds = [];
+        s.lastClickedPageId = null;
         s.tool = 'select';
         s.isDirty = false;
       }),
@@ -132,6 +145,8 @@ export const useDocStore = create<DocumentState>()(
         s.future = [];
         s.selectedId = null;
         s.activePageId = null;
+        s.selectedPageIds = [];
+        s.lastClickedPageId = null;
         s.isDirty = false;
       }),
 
@@ -230,10 +245,14 @@ export const useDocStore = create<DocumentState>()(
         const page = d.pages.find((p) => p.id === pageId);
         if (page) page.rotation = (((page.rotation + deltaDeg) % 360) + 360) % 360 as 0 | 90 | 180 | 270;
       }),
-    deletePage: (pageId) =>
+    deletePage: (pageId) => {
       get().commit((d) => {
         d.pages = d.pages.filter((p) => p.id !== pageId);
-      }),
+      });
+      set((s) => {
+        s.selectedPageIds = s.selectedPageIds.filter((id) => id !== pageId);
+      });
+    },
     duplicatePage: (pageId) =>
       get().commit((d) => {
         const idx = d.pages.findIndex((p) => p.id === pageId);
@@ -251,5 +270,67 @@ export const useDocStore = create<DocumentState>()(
           d.pages.splice(idx + 1, 0, blank);
         }
       }),
+
+    togglePageSelection: (pageId, rangeSelect) =>
+      set((s) => {
+        const ids = s.pages.map((p) => p.id);
+        if (rangeSelect && s.lastClickedPageId) {
+          const from = ids.indexOf(s.lastClickedPageId);
+          const to = ids.indexOf(pageId);
+          if (from !== -1 && to !== -1) {
+            const [lo, hi] = from < to ? [from, to] : [to, from];
+            const rangeIds = ids.slice(lo, hi + 1);
+            const set2 = new Set(s.selectedPageIds);
+            for (const id of rangeIds) set2.add(id);
+            s.selectedPageIds = Array.from(set2);
+            s.lastClickedPageId = pageId;
+            return;
+          }
+        }
+        if (s.selectedPageIds.includes(pageId)) {
+          s.selectedPageIds = s.selectedPageIds.filter((id) => id !== pageId);
+        } else {
+          s.selectedPageIds.push(pageId);
+        }
+        s.lastClickedPageId = pageId;
+      }),
+    selectAllPages: () =>
+      set((s) => {
+        s.selectedPageIds = s.pages.map((p) => p.id);
+      }),
+    clearPageSelection: () =>
+      set((s) => {
+        s.selectedPageIds = [];
+        s.lastClickedPageId = null;
+      }),
+    deleteSelectedPages: () => {
+      const ids = new Set(get().selectedPageIds);
+      get().commit((d) => {
+        d.pages = d.pages.filter((p) => !ids.has(p.id));
+      });
+      set((s) => {
+        s.selectedPageIds = [];
+        s.lastClickedPageId = null;
+      });
+    },
+    rotateSelectedPages: (deltaDeg) => {
+      const ids = new Set(get().selectedPageIds);
+      get().commit((d) => {
+        for (const page of d.pages) {
+          if (ids.has(page.id)) page.rotation = ((((page.rotation + deltaDeg) % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+        }
+      });
+    },
+    duplicateSelectedPages: () => {
+      const ids = new Set(get().selectedPageIds);
+      get().commit((d) => {
+        const next: PageMeta[] = [];
+        for (const page of d.pages) {
+          next.push(page);
+          if (ids.has(page.id)) next.push({ ...page, id: crypto.randomUUID() });
+        }
+        d.pages = next;
+      });
+    },
   })),
 );

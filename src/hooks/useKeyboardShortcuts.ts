@@ -55,14 +55,25 @@ export function useKeyboardShortcuts() {
       if (e.key === 'Escape') {
         store.setSelected(null);
         store.setTool('select');
+        if (store.selectedPageIds.length > 0) store.clearPageSelection();
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isTypingTarget(e.target) && store.selectedId) {
-        const id = store.selectedId;
-        if (store.edits.addedTexts[id]) store.removeAddedText(id);
-        else if (store.edits.addedImages[id]) store.removeAddedImage(id);
-        else if (store.edits.annotations[id]) store.removeAnnotation(id);
-        store.setSelected(null);
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !isTypingTarget(e.target)) {
+        if (store.selectedPageIds.length > 0) {
+          if (store.selectedPageIds.length >= store.pages.length) {
+            window.alert('A document needs at least one page.');
+          } else {
+            store.deleteSelectedPages();
+          }
+          return;
+        }
+        if (store.selectedId) {
+          const id = store.selectedId;
+          if (store.edits.addedTexts[id]) store.removeAddedText(id);
+          else if (store.edits.addedImages[id]) store.removeAddedImage(id);
+          else if (store.edits.annotations[id]) store.removeAnnotation(id);
+          store.setSelected(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);

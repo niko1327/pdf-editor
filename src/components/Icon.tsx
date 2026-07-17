@@ -20,6 +20,7 @@ const PATHS: Record<string, string> = {
   shapes: 'M4 14.5h5v-5H4z M13 5a3.5 3.5 0 110 7 3.5 3.5 0 010-7z',
   draw: 'M3.5 15.5c2-4 3-9 5-9s1 6 3 6 2-5.5 5-5.5',
   layers: 'M10 3l7 3.6-7 3.6-7-3.6z M3 10.6l7 3.6 7-3.6 M3 14.2l7 3.6 7-3.6',
+  check: 'M4 10.5l4 4 8-9',
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

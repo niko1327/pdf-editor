@@ -21,6 +21,14 @@ export function PageThumbnails() {
   const reorderPages = useDocStore((s) => s.reorderPages);
   const loadDocument = useDocStore((s) => s.loadDocument);
 
+  const selectedPageIds = useDocStore((s) => s.selectedPageIds);
+  const togglePageSelection = useDocStore((s) => s.togglePageSelection);
+  const selectAllPages = useDocStore((s) => s.selectAllPages);
+  const clearPageSelection = useDocStore((s) => s.clearPageSelection);
+  const deleteSelectedPages = useDocStore((s) => s.deleteSelectedPages);
+  const rotateSelectedPages = useDocStore((s) => s.rotateSelectedPages);
+  const duplicateSelectedPages = useDocStore((s) => s.duplicateSelectedPages);
+
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
@@ -79,6 +87,14 @@ export function PageThumbnails() {
     }
   };
 
+  const handleBulkDelete = () => {
+    if (selectedPageIds.length >= pages.length) {
+      window.alert('A document needs at least one page.');
+      return;
+    }
+    deleteSelectedPages();
+  };
+
   return (
     <aside className="thumbs">
       <div className="thumbs__toolbar">
@@ -113,6 +129,43 @@ export function PageThumbnails() {
           }}
         />
       </div>
+
+      <div className={`thumbs__selectbar${selectedPageIds.length > 0 ? ' thumbs__selectbar--active' : ''}`}>
+        {selectedPageIds.length > 0 ? (
+          <>
+            <div className="thumbs__selectrow">
+              <span className="thumbs__selectcount">{selectedPageIds.length} selected</span>
+              <button type="button" className="thumbs__selectclear" title="Clear selection" onClick={clearPageSelection}>
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+            <div className="thumbs__selectactions">
+              <button type="button" title="Rotate selected" onClick={() => rotateSelectedPages(90)}>
+                <Icon name="rotate" size={14} />
+                Rotate
+              </button>
+              <button type="button" title="Duplicate selected" onClick={() => duplicateSelectedPages()}>
+                <Icon name="duplicate" size={14} />
+                Copy
+              </button>
+              <button type="button" className="thumbs__selectactions-danger" title="Delete selected" onClick={handleBulkDelete}>
+                <Icon name="trash" size={14} />
+                Delete
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="thumbs__selectcount">
+              {pages.length} page{pages.length === 1 ? '' : 's'}
+            </span>
+            <button type="button" className="thumbs__selectall" onClick={selectAllPages}>
+              Select all
+            </button>
+          </>
+        )}
+      </div>
+
       <div className="thumbs__list">
         {pages.map((p, i) => (
           <PageThumbnail
@@ -120,12 +173,14 @@ export function PageThumbnails() {
             meta={p}
             index={i}
             active={activePageId === p.id}
+            checked={selectedPageIds.includes(p.id)}
             isDragging={draggingId === p.id}
             isDropTarget={overId === p.id && draggingId !== null && draggingId !== p.id}
             onSelect={() => {
               setActivePage(p.id);
               scrollToPage(p.id);
             }}
+            onToggleCheck={(shiftKey) => togglePageSelection(p.id, shiftKey)}
             onDragStart={() => setDraggingId(p.id)}
             onDragOver={() => setOverId(p.id)}
             onDrop={() => handleDrop(p.id)}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePdfDocument } from '../lib/PdfDocContext';
 import { renderPageToCanvas } from '../lib/pdfEngine';
 import { useInView } from '../hooks/useInView';
@@ -9,9 +9,11 @@ interface Props {
   meta: PageMeta;
   index: number;
   active: boolean;
+  checked: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
   onSelect: () => void;
+  onToggleCheck: (shiftKey: boolean) => void;
   onDragStart: () => void;
   onDragOver: () => void;
   onDrop: () => void;
@@ -25,9 +27,11 @@ export function PageThumbnail({
   meta,
   index,
   active,
+  checked,
   isDragging,
   isDropTarget,
   onSelect,
+  onToggleCheck,
   onDragStart,
   onDragOver,
   onDrop,
@@ -39,7 +43,6 @@ export function PageThumbnail({
   const { ref, inView } = useInView<HTMLDivElement>('600px 0px');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfDoc = usePdfDocument();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const rotatedWH =
     meta.rotation === 90 || meta.rotation === 270
@@ -64,7 +67,7 @@ export function PageThumbnail({
   return (
     <div
       ref={ref}
-      className={`thumb${active ? ' thumb--active' : ''}${isDragging ? ' thumb--dragging' : ''}${isDropTarget ? ' thumb--drop-target' : ''}`}
+      className={`thumb${active ? ' thumb--active' : ''}${checked ? ' thumb--checked' : ''}${isDragging ? ' thumb--dragging' : ''}${isDropTarget ? ' thumb--drop-target' : ''}`}
       draggable
       onDragStart={onDragStart}
       onDragOver={(e) => {
@@ -75,30 +78,43 @@ export function PageThumbnail({
       onClick={onSelect}
     >
       <div className="thumb__frame" style={{ aspectRatio: `${rotatedWH.w} / ${rotatedWH.h}` }}>
-        {meta.sourceIndex < 0 ? (
-          <div className="thumb__blank" />
-        ) : (
-          <canvas ref={canvasRef} />
-        )}
-        <div className="thumb__menu-trigger" onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}>
-          ⋮
+        {meta.sourceIndex < 0 ? <div className="thumb__blank" /> : <canvas ref={canvasRef} />}
+
+        <button
+          type="button"
+          className="thumb__check"
+          aria-label={checked ? 'Deselect page' : 'Select page'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleCheck(e.shiftKey);
+          }}
+        >
+          {checked && <Icon name="check" size={12} />}
+        </button>
+
+        <button
+          type="button"
+          className="thumb__quick-delete"
+          title="Delete page"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          <Icon name="trash" size={13} />
+        </button>
+
+        <div className="thumb__hover-actions" onClick={(e) => e.stopPropagation()}>
+          <button type="button" title="Rotate" onClick={onRotate}>
+            <Icon name="rotate" size={14} />
+          </button>
+          <button type="button" title="Duplicate" onClick={onDuplicate}>
+            <Icon name="duplicate" size={14} />
+          </button>
+          <button type="button" title="Insert blank after" onClick={onInsertAfter}>
+            <Icon name="insert" size={14} />
+          </button>
         </div>
-        {menuOpen && (
-          <div className="thumb__menu" onMouseLeave={() => setMenuOpen(false)}>
-            <button onClick={(e) => { e.stopPropagation(); onRotate(); setMenuOpen(false); }}>
-              <Icon name="rotate" size={14} /> Rotate
-            </button>
-            <button onClick={(e) => { e.stopPropagation(); onDuplicate(); setMenuOpen(false); }}>
-              <Icon name="duplicate" size={14} /> Duplicate
-            </button>
-            <button onClick={(e) => { e.stopPropagation(); onInsertAfter(); setMenuOpen(false); }}>
-              <Icon name="insert" size={14} /> Insert blank after
-            </button>
-            <button className="thumb__menu-danger" onClick={(e) => { e.stopPropagation(); onDelete(); setMenuOpen(false); }}>
-              <Icon name="trash" size={14} /> Delete
-            </button>
-          </div>
-        )}
       </div>
       <span className="thumb__label mono">{index + 1}</span>
     </div>
