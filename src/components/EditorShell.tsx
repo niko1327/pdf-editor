@@ -2,6 +2,7 @@ import { Toolbar } from './Toolbar';
 import { PageThumbnails } from './PageThumbnails';
 import { PageViewer } from './PageViewer';
 import { PropertiesPanel } from './PropertiesPanel';
+import { MergeDropZone } from './MergeDropZone';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import './EditorShell.css';
 
@@ -15,6 +16,7 @@ export function EditorShell() {
         <PageViewer />
         <PropertiesPanel />
       </div>
+      <MergeDropZone />
     </div>
   );
 }

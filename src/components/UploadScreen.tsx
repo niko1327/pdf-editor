@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { loadPdf } from '../lib/pdfEngine';
+import { mergePdfFiles, isPdfFile } from '../lib/merge';
 import { useDocStore } from '../store/documentStore';
 import type { PageMeta } from '../types';
 import './UploadScreen.css';
@@ -11,16 +12,18 @@ export function UploadScreen() {
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const openFile = useCallback(
-    async (file: File) => {
-      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+  const openFiles = useCallback(
+    async (files: File[]) => {
+      const pdfFiles = files.filter(isPdfFile);
+      if (pdfFiles.length === 0) {
         setError('That file is not a PDF.');
         return;
       }
       setBusy(true);
       setError(null);
       try {
-        const bytes = await file.arrayBuffer();
+        const [first, ...rest] = pdfFiles;
+        const bytes = await first.arrayBuffer();
         const doc = await loadPdf(bytes.slice(0));
         const pages: PageMeta[] = [];
         for (let i = 1; i <= doc.numPages; i++) {
@@ -34,7 +37,8 @@ export function UploadScreen() {
             height: view.height,
           });
         }
-        loadDocument(bytes, file.name, pages);
+        loadDocument(bytes, first.name, pages);
+        if (rest.length > 0) await mergePdfFiles(rest);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not open this PDF.');
       } finally {
@@ -57,8 +61,8 @@ export function UploadScreen() {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          const file = e.dataTransfer.files[0];
-          if (file) void openFile(file);
+          const files = Array.from(e.dataTransfer.files);
+          if (files.length) void openFiles(files);
         }}
         onClick={() => inputRef.current?.click()}
         role="button"
@@ -72,18 +76,21 @@ export function UploadScreen() {
           Editor<span className="upload-screen__dot">.</span>
         </h1>
         <p className="upload-screen__lead">
-          {busy ? 'Opening document…' : 'Drop a PDF here, or click to browse'}
+          {busy ? 'Opening document…' : 'Drop PDFs here, or click to browse'}
         </p>
-        <p className="upload-screen__hint">Everything runs locally in this browser tab — nothing is uploaded anywhere.</p>
+        <p className="upload-screen__hint">
+          Drop more than one to merge them in order — everything runs locally, nothing is uploaded anywhere.
+        </p>
         {error && <p className="upload-screen__error">{error}</p>}
         <input
           ref={inputRef}
           type="file"
           accept="application/pdf,.pdf"
+          multiple
           hidden
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void openFile(file);
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) void openFiles(files);
             e.target.value = '';
           }}
         />

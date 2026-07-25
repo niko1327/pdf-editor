@@ -1,11 +1,8 @@
 import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
-import { buildExportedPdf } from '../lib/pdfExport';
-import { loadPdf } from '../lib/pdfEngine';
 import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
-import { PDFDocument } from 'pdf-lib';
-import type { PageMeta } from '../types';
+import { mergePdfFiles } from '../lib/merge';
 import { Icon } from './Icon';
 import './PageThumbnails.css';
 
@@ -39,7 +36,7 @@ export function PageThumbnails() {
   const deletePage = useDocStore((s) => s.deletePage);
   const insertBlankPage = useDocStore((s) => s.insertBlankPage);
   const reorderPages = useDocStore((s) => s.reorderPages);
-  const loadDocument = useDocStore((s) => s.loadDocument);
+  const isMerging = useDocStore((s) => s.isMerging);
 
   const selectedPageIds = useDocStore((s) => s.selectedPageIds);
   const togglePageSelection = useDocStore((s) => s.togglePageSelection);
@@ -51,7 +48,6 @@ export function PageThumbnails() {
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
-  const [merging, setMerging] = useState(false);
   const [exportingSelection, setExportingSelection] = useState(false);
   const mergeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -72,39 +68,12 @@ export function PageThumbnails() {
     setOverId(null);
   };
 
-  const handleMergeFile = async (file: File) => {
-    setMerging(true);
+  const handleMergeFiles = async (files: File[]) => {
     try {
-      const { originalBytes, pages: currentPages, edits, fileName } = useDocStore.getState();
-      if (!originalBytes) return;
-      const bakedBytes = await buildExportedPdf({ originalBytes, pages: currentPages, edits });
-      const otherBytes = await file.arrayBuffer();
-
-      const combined = await PDFDocument.load(bakedBytes);
-      const otherDoc = await PDFDocument.load(otherBytes);
-      const copied = await combined.copyPages(otherDoc, otherDoc.getPageIndices());
-      for (const p of copied) combined.addPage(p);
-      const mergedBytes: ArrayBuffer = (await combined.save()).slice().buffer;
-
-      const doc = await loadPdf(mergedBytes.slice(0));
-      const newPages: PageMeta[] = [];
-      for (let i = 1; i <= doc.numPages; i++) {
-        const page = await doc.getPage(i);
-        const view = page.getViewport({ scale: 1, rotation: 0 });
-        newPages.push({
-          id: crypto.randomUUID(),
-          sourceIndex: i - 1,
-          rotation: (page.rotate % 360) as 0 | 90 | 180 | 270,
-          width: view.width,
-          height: view.height,
-        });
-      }
-      loadDocument(mergedBytes, fileName ?? 'document.pdf', newPages);
+      await mergePdfFiles(files);
     } catch (err) {
       console.error(err);
       window.alert('Could not merge that PDF: ' + (err instanceof Error ? err.message : String(err)));
-    } finally {
-      setMerging(false);
     }
   };
 
@@ -154,23 +123,25 @@ export function PageThumbnails() {
           className="thumbs__action"
           type="button"
           onClick={() => mergeInputRef.current?.click()}
-          title="Append pages from another PDF"
-          disabled={merging}
+          title="Append pages from one or more PDFs"
+          disabled={isMerging}
         >
           <Icon name="layers" size={16} />
-          {merging ? 'Merging…' : 'Merge PDF'}
+          {isMerging ? 'Merging…' : 'Merge PDF'}
         </button>
         <input
           ref={mergeInputRef}
           type="file"
           accept="application/pdf,.pdf"
+          multiple
           hidden
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void handleMergeFile(file);
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) void handleMergeFiles(files);
             e.target.value = '';
           }}
         />
+        <p className="thumbs__drophint">or drag PDF files in from your desktop</p>
       </div>
 
       <div className={`thumbs__selectbar${selectedPageIds.length > 0 ? ' thumbs__selectbar--active' : ''}`}>

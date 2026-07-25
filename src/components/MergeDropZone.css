@@ -1,0 +1,61 @@
+.merge-drop__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 13, 10, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: merge-drop-fade 120ms ease;
+}
+
+@keyframes merge-drop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.merge-drop__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 40px 56px;
+  border-radius: 18px;
+  border: 2.5px dashed var(--accent);
+  background: var(--bg-1);
+  color: var(--ink-0);
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.45);
+}
+
+.merge-drop__card svg {
+  color: var(--accent);
+}
+
+.merge-drop__card p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.merge-drop__spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  animation: merge-drop-spin 800ms linear infinite;
+}
+@keyframes merge-drop-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.merge-drop__error {
+  color: var(--danger) !important;
+}

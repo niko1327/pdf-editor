@@ -45,6 +45,7 @@ interface DocumentState {
   isSaving: boolean;
   isLoading: boolean;
   isDirty: boolean;
+  isMerging: boolean;
 
   past: HistorySnapshot[];
   future: HistorySnapshot[];
@@ -62,6 +63,7 @@ interface DocumentState {
   setActivePage: (id: string | null) => void;
   toggleTheme: () => void;
   setSaving: (v: boolean) => void;
+  setMerging: (v: boolean) => void;
 
   commit: (mutate: (draft: { pages: PageMeta[]; edits: DocumentEdits }) => void) => void;
   undo: () => void;
@@ -110,6 +112,7 @@ export const useDocStore = create<DocumentState>()(
     isSaving: false,
     isLoading: false,
     isDirty: false,
+    isMerging: false,
 
     past: [],
     future: [],
@@ -174,6 +177,10 @@ export const useDocStore = create<DocumentState>()(
     setSaving: (v) =>
       set((s) => {
         s.isSaving = v;
+      }),
+    setMerging: (v) =>
+      set((s) => {
+        s.isMerging = v;
       }),
 
     commit: (mutate) =>

@@ -39,6 +39,13 @@
   cursor: not-allowed;
 }
 
+.thumbs__drophint {
+  margin: 0;
+  font-size: 11px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
 .thumbs__list {
   flex: 1;
   overflow-y: auto;
