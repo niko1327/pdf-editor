@@ -3,12 +3,32 @@ import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
 import { buildExportedPdf } from '../lib/pdfExport';
 import { loadPdf } from '../lib/pdfEngine';
+import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
 import { PDFDocument } from 'pdf-lib';
 import type { PageMeta } from '../types';
 import { Icon } from './Icon';
 import './PageThumbnails.css';
 
 const A4 = { width: 595.28, height: 841.89 };
+
+/** "1,2,5,7,8" -> "1-2,5,7-8" for a friendly export filename. */
+function formatPageRanges(positions: number[]): string {
+  const sorted = [...positions].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i <= sorted.length; i++) {
+    const cur = sorted[i];
+    if (cur === prev + 1) {
+      prev = cur;
+      continue;
+    }
+    parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+    start = cur;
+    prev = cur;
+  }
+  return parts.join(',');
+}
 
 export function PageThumbnails() {
   const pages = useDocStore((s) => s.pages);
@@ -32,6 +52,7 @@ export function PageThumbnails() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
+  const [exportingSelection, setExportingSelection] = useState(false);
   const mergeInputRef = useRef<HTMLInputElement | null>(null);
 
   const scrollToPage = (pageId: string) => {
@@ -95,6 +116,28 @@ export function PageThumbnails() {
     deleteSelectedPages();
   };
 
+  const handleExportSelection = async () => {
+    const { originalBytes, edits, fileName } = useDocStore.getState();
+    if (!originalBytes) return;
+    const selectedSet = new Set(selectedPageIds);
+    const subset = pages.filter((p) => selectedSet.has(p.id));
+    if (subset.length === 0) return;
+    const positions = pages.reduce<number[]>((acc, p, i) => {
+      if (selectedSet.has(p.id)) acc.push(i + 1);
+      return acc;
+    }, []);
+    setExportingSelection(true);
+    try {
+      const bytes = await exportPdfInWorker({ originalBytes, pages: subset, edits });
+      const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
+      downloadPdf(bytes, `${base}-p${formatPageRanges(positions)}.pdf`);
+    } catch (err) {
+      window.alert('Could not export the selected pages: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setExportingSelection(false);
+    }
+  };
+
   return (
     <aside className="thumbs">
       <div className="thumbs__toolbar">
@@ -104,7 +147,7 @@ export function PageThumbnails() {
           onClick={() => insertBlankPage(pages.length ? pages[pages.length - 1].id : null, A4.width, A4.height)}
           title="Insert blank page at end"
         >
-          <Icon name="insert" size={14} />
+          <Icon name="insert" size={16} />
           Blank page
         </button>
         <button
@@ -114,7 +157,7 @@ export function PageThumbnails() {
           title="Append pages from another PDF"
           disabled={merging}
         >
-          <Icon name="layers" size={14} />
+          <Icon name="layers" size={16} />
           {merging ? 'Merging…' : 'Merge PDF'}
         </button>
         <input
@@ -136,20 +179,31 @@ export function PageThumbnails() {
             <div className="thumbs__selectrow">
               <span className="thumbs__selectcount">{selectedPageIds.length} selected</span>
               <button type="button" className="thumbs__selectclear" title="Clear selection" onClick={clearPageSelection}>
-                <Icon name="close" size={12} />
+                <Icon name="close" size={13} />
               </button>
             </div>
+            <p className="thumbs__selecthint">Split this into its own PDF, or edit all selected pages at once.</p>
             <div className="thumbs__selectactions">
+              <button
+                type="button"
+                className="thumbs__selectactions-primary"
+                title="Export these pages as a new PDF"
+                onClick={handleExportSelection}
+                disabled={exportingSelection}
+              >
+                <Icon name="save" size={17} />
+                {exportingSelection ? 'Exporting…' : 'Export as PDF'}
+              </button>
               <button type="button" title="Rotate selected" onClick={() => rotateSelectedPages(90)}>
-                <Icon name="rotate" size={14} />
+                <Icon name="rotate" size={17} />
                 Rotate
               </button>
               <button type="button" title="Duplicate selected" onClick={() => duplicateSelectedPages()}>
-                <Icon name="duplicate" size={14} />
+                <Icon name="duplicate" size={17} />
                 Copy
               </button>
               <button type="button" className="thumbs__selectactions-danger" title="Delete selected" onClick={handleBulkDelete}>
-                <Icon name="trash" size={14} />
+                <Icon name="trash" size={17} />
                 Delete
               </button>
             </div>

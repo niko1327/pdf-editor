@@ -1,0 +1,223 @@
+.compress-modal__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(15, 13, 10, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.compress-modal {
+  width: min(420px, 100%);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.45);
+}
+
+.compress-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.compress-modal__header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink-0);
+}
+.compress-modal__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.compress-modal__close:hover {
+  background: var(--bg-2);
+  color: var(--ink-0);
+}
+
+.compress-modal__hint {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.compress-modal__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.compress-modal__preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--bg-0);
+  cursor: pointer;
+  text-align: left;
+}
+.compress-modal__preset--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.compress-modal__preset-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-0);
+}
+.compress-modal__preset-desc {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.compress-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.compress-modal__primary {
+  height: 42px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.compress-modal__primary:hover {
+  filter: brightness(1.06);
+}
+
+.compress-modal__secondary {
+  height: 42px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-0);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.compress-modal__secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.compress-modal__progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 0 8px;
+  text-align: center;
+}
+.compress-modal__progress p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+.compress-modal__spinner {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  animation: compress-spin 800ms linear infinite;
+}
+@keyframes compress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.compress-modal__bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.compress-modal__bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 150ms ease;
+}
+
+.compress-modal__error p {
+  color: var(--danger);
+  font-size: 13px;
+  margin: 0 0 14px;
+}
+
+.compress-modal__result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.compress-modal__sizes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--bg-0);
+}
+.compress-modal__sizes > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.compress-modal__sizes svg {
+  transform: rotate(-90deg);
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+.compress-modal__size-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+.compress-modal__size-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-0);
+}
+
+.compress-modal__success {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: center;
+}
+.compress-modal__warning {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--danger);
+  text-align: center;
+}

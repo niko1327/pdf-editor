@@ -1,18 +1,18 @@
 .props {
-  width: 240px;
+  width: 268px;
   flex-shrink: 0;
   background: var(--bg-1);
   border-left: 1px solid var(--line);
-  padding: 18px 16px;
+  padding: 22px 18px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .props h3 {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -22,35 +22,36 @@
 .props label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: 7px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink-1);
 }
 
 .props select,
 .props input[type='number'] {
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  height: 40px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
   background: var(--bg-0);
   color: var(--ink-0);
-  padding: 0 8px;
-  font-size: 13px;
+  padding: 0 10px;
+  font-size: 14px;
 }
 
 .props input[type='color'] {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
   background: none;
   cursor: pointer;
 }
 
 .props input[type='range'] {
   accent-color: var(--accent);
+  height: 20px;
 }
 
 .props__row {
@@ -60,13 +61,14 @@
 }
 
 .props__toggle {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
   background: var(--bg-0);
   color: var(--ink-1);
   font-weight: 700;
+  font-size: 14px;
   cursor: pointer;
 }
 .props__toggle--on {
@@ -77,13 +79,13 @@
 
 .props__delete {
   margin-top: auto;
-  height: 34px;
-  border-radius: 8px;
-  border: 1px solid var(--danger);
+  height: 42px;
+  border-radius: 9px;
+  border: 1.5px solid var(--danger);
   background: transparent;
   color: var(--danger);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 .props__delete:hover {
@@ -93,24 +95,24 @@
 
 .props__hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink-2);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .props__meta {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 6px 10px;
+  gap: 8px 10px;
   margin: 0;
 }
 .props__meta dt {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 .props__meta dd {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-0);
   text-align: right;
 }
@@ -121,12 +123,12 @@
   gap: 8px;
 }
 .props__page-actions button {
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  height: 40px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
   background: var(--bg-0);
   color: var(--ink-0);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }

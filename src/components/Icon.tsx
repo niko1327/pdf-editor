@@ -21,6 +21,8 @@ const PATHS: Record<string, string> = {
   draw: 'M3.5 15.5c2-4 3-9 5-9s1 6 3 6 2-5.5 5-5.5',
   layers: 'M10 3l7 3.6-7 3.6-7-3.6z M3 10.6l7 3.6 7-3.6 M3 14.2l7 3.6 7-3.6',
   check: 'M4 10.5l4 4 8-9',
+  compress: 'M3 7.5V3.5h4 M17 7.5V3.5h-4 M3 12.5v4h4 M17 12.5v4h-4 M8 8L4 4 M12 8l4-4 M8 12l-4 4 M12 12l4 4',
+  spinner: 'M10 3a7 7 0 017 7',
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

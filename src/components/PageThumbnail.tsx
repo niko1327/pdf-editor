@@ -48,7 +48,7 @@ export function PageThumbnail({
     meta.rotation === 90 || meta.rotation === 270
       ? { w: meta.height, h: meta.width }
       : { w: meta.width, h: meta.height };
-  const scale = 140 / rotatedWH.w;
+  const scale = 172 / rotatedWH.w;
 
   useEffect(() => {
     if (!inView || !canvasRef.current) return;
@@ -89,7 +89,7 @@ export function PageThumbnail({
             onToggleCheck(e.shiftKey);
           }}
         >
-          {checked && <Icon name="check" size={12} />}
+          {checked && <Icon name="check" size={15} />}
         </button>
 
         <button
@@ -101,18 +101,18 @@ export function PageThumbnail({
             onDelete();
           }}
         >
-          <Icon name="trash" size={13} />
+          <Icon name="trash" size={15} />
         </button>
 
         <div className="thumb__hover-actions" onClick={(e) => e.stopPropagation()}>
           <button type="button" title="Rotate" onClick={onRotate}>
-            <Icon name="rotate" size={14} />
+            <Icon name="rotate" size={16} />
           </button>
           <button type="button" title="Duplicate" onClick={onDuplicate}>
-            <Icon name="duplicate" size={14} />
+            <Icon name="duplicate" size={16} />
           </button>
           <button type="button" title="Insert blank after" onClick={onInsertAfter}>
-            <Icon name="insert" size={14} />
+            <Icon name="insert" size={16} />
           </button>
         </div>
       </div>

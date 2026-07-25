@@ -1,5 +1,5 @@
 .thumbs {
-  width: 208px;
+  width: 244px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -11,22 +11,22 @@
 .thumbs__toolbar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  gap: 8px;
+  padding: 14px;
   border-bottom: 1px solid var(--line);
 }
 
 .thumbs__action {
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
+  gap: 9px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line);
   background: var(--bg-2);
   color: var(--ink-0);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -42,11 +42,11 @@
 .thumbs__list {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 12px 40px;
+  padding: 16px 14px 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .thumb {
@@ -54,16 +54,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: grab;
 }
 
 .thumb__frame {
   position: relative;
-  width: 140px;
+  width: 172px;
   background: var(--canvas-well);
   border: 1.5px solid var(--line);
-  border-radius: 6px;
+  border-radius: 7px;
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -76,7 +76,7 @@
 
 .thumb--checked .thumb__frame {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 3px var(--accent);
 }
 
 .thumb--dragging {
@@ -101,32 +101,37 @@
 }
 
 .thumb__label {
-  font-size: 11px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink-2);
 }
 
-/* Selection checkbox — top-left, always visible so multi-select is discoverable at a glance. */
+/* Selection checkbox — top-left. Kept subtly visible even when idle (not just on hover) so
+   multi-select is discoverable without having to find it first. */
 .thumb__check {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 7px;
+  left: 7px;
   z-index: 5;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  background: rgba(20, 18, 14, 0.35);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  background: rgba(20, 18, 14, 0.4);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease;
+  opacity: 0.55;
+  transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 .thumb__frame:hover .thumb__check,
 .thumb--checked .thumb__check {
   opacity: 1;
+}
+.thumb__check:hover {
+  transform: scale(1.08);
 }
 .thumb--checked .thumb__check {
   background: var(--accent);
@@ -136,12 +141,12 @@
 /* One-click delete — top-right, no submenu needed for the common single-page case. */
 .thumb__quick-delete {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 7px;
+  right: 7px;
   z-index: 5;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   border: none;
   display: flex;
   align-items: center;
@@ -169,9 +174,9 @@
   z-index: 5;
   display: flex;
   justify-content: center;
-  gap: 2px;
-  padding: 5px 4px;
-  background: linear-gradient(to top, rgba(20, 18, 14, 0.6), transparent);
+  gap: 4px;
+  padding: 7px 6px;
+  background: linear-gradient(to top, rgba(20, 18, 14, 0.65), transparent);
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 120ms ease, transform 120ms ease;
@@ -181,11 +186,11 @@
   transform: translateY(0);
 }
 .thumb__hover-actions button {
-  width: 26px;
-  height: 22px;
-  border-radius: 5px;
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
   border: none;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
   display: flex;
   align-items: center;
@@ -198,16 +203,16 @@
 }
 
 /* Selection summary / bulk actions bar. Column layout with the count+clear on one row and
-   actions spread evenly below -- this always fits the fixed 208px sidebar, unlike a single
-   crowded row that clips as more actions are added. */
+   actions arranged in a grid below -- this always fits the sidebar width, unlike a single
+   crowded row that clips as more actions get added. */
 .thumbs__selectbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
 }
 .thumbs__selectbar--active {
@@ -225,9 +230,18 @@
   gap: 8px;
 }
 
+.thumbs__selecthint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
 .thumbs__selectcount {
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 14px;
   white-space: nowrap;
+  color: var(--ink-0);
 }
 
 .thumbs__selectall {
@@ -235,7 +249,7 @@
   background: none;
   color: var(--accent);
   font-weight: 600;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   padding: 0;
 }
@@ -247,9 +261,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-1);
@@ -262,31 +276,48 @@
 }
 
 .thumbs__selectactions {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
 }
 .thumbs__selectactions button {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  height: 40px;
-  padding: 4px 2px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  justify-content: center;
+  gap: 4px;
+  height: 52px;
+  padding: 6px 2px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line);
   background: var(--bg-1);
   color: var(--ink-0);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-.thumbs__selectactions button:hover {
+.thumbs__selectactions button:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
+}
+.thumbs__selectactions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.thumbs__selectactions-primary {
+  grid-column: 1 / -1;
+  flex-direction: row !important;
+  height: 46px !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  font-size: 13.5px !important;
+}
+.thumbs__selectactions-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  color: var(--accent-ink) !important;
 }
 .thumbs__selectactions-danger {
   color: var(--danger) !important;
