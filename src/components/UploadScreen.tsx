@@ -1,8 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { loadPdf } from '../lib/pdfEngine';
-import { mergePdfFiles, isPdfFile } from '../lib/merge';
+import { createDocumentFromFiles, isSupportedFile } from '../lib/merge';
 import { useDocStore } from '../store/documentStore';
-import type { PageMeta } from '../types';
 import './UploadScreen.css';
 
 export function UploadScreen() {
@@ -14,33 +12,17 @@ export function UploadScreen() {
 
   const openFiles = useCallback(
     async (files: File[]) => {
-      const pdfFiles = files.filter(isPdfFile);
-      if (pdfFiles.length === 0) {
-        setError('That file is not a PDF.');
+      if (!files.some(isSupportedFile)) {
+        setError('That file is not a PDF, PNG, or JPEG.');
         return;
       }
       setBusy(true);
       setError(null);
       try {
-        const [first, ...rest] = pdfFiles;
-        const bytes = await first.arrayBuffer();
-        const doc = await loadPdf(bytes.slice(0));
-        const pages: PageMeta[] = [];
-        for (let i = 1; i <= doc.numPages; i++) {
-          const page = await doc.getPage(i);
-          const view = page.getViewport({ scale: 1, rotation: 0 });
-          pages.push({
-            id: crypto.randomUUID(),
-            sourceIndex: i - 1,
-            rotation: (page.rotate % 360) as 0 | 90 | 180 | 270,
-            width: view.width,
-            height: view.height,
-          });
-        }
-        loadDocument(bytes, first.name, pages);
-        if (rest.length > 0) await mergePdfFiles(rest);
+        const { bytes, fileName, pages } = await createDocumentFromFiles(files);
+        loadDocument(bytes, fileName, pages);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not open this PDF.');
+        setError(err instanceof Error ? err.message : 'Could not open this file.');
       } finally {
         setBusy(false);
       }
@@ -76,16 +58,17 @@ export function UploadScreen() {
           Editor<span className="upload-screen__dot">.</span>
         </h1>
         <p className="upload-screen__lead">
-          {busy ? 'Opening document…' : 'Drop PDFs here, or click to browse'}
+          {busy ? 'Opening document…' : 'Drop PDFs or images here, or click to browse'}
         </p>
         <p className="upload-screen__hint">
-          Drop more than one to merge them in order — everything runs locally, nothing is uploaded anywhere.
+          Images become PDF pages automatically. Drop more than one file to combine them in order — everything runs
+          locally, nothing is uploaded anywhere.
         </p>
         {error && <p className="upload-screen__error">{error}</p>}
         <input
           ref={inputRef}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg"
           multiple
           hidden
           onChange={(e) => {
@@ -106,15 +89,15 @@ export function UploadScreen() {
         <div className="upload-screen__feature">
           <span className="mono">02</span>
           <div>
-            <strong>Rearrange pages</strong>
-            <p>Reorder, rotate, duplicate, delete, insert blanks.</p>
+            <strong>Images become pages</strong>
+            <p>Drop a JPG or PNG and it's instantly a PDF, ready to edit.</p>
           </div>
         </div>
         <div className="upload-screen__feature">
           <span className="mono">03</span>
           <div>
-            <strong>Annotate &amp; place images</strong>
-            <p>Highlights, shapes, freehand marks, dropped-in images.</p>
+            <strong>Rearrange &amp; combine</strong>
+            <p>Reorder, rotate, split, merge multiple files into one.</p>
           </div>
         </div>
       </div>

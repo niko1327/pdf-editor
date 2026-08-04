@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
-import { mergePdfFiles, isPdfFile } from '../lib/merge';
+import { mergeFiles, isSupportedFile } from '../lib/merge';
 import { Icon } from './Icon';
 import './MergeDropZone.css';
 
-/** Lets the user drop PDF file(s) from their OS anywhere onto the open editor to merge them
- * into the current document -- an alternative to the "Merge PDF" file picker. Distinguishes
- * OS file drags from the app's own internal thumbnail-reorder drag (which never carries a
- * "Files" data-transfer type) so the two drag-and-drop systems never conflict. */
+/** Lets the user drop PDF or image file(s) from their OS anywhere onto the open editor to
+ * append them to the current document -- an alternative to the "Add PDF or image" file picker.
+ * Distinguishes OS file drags from the app's own internal thumbnail-reorder drag (which never
+ * carries a "Files" data-transfer type) so the two drag-and-drop systems never conflict. */
 export function MergeDropZone() {
   const isMerging = useDocStore((s) => s.isMerging);
   const [isDragging, setIsDragging] = useState(false);
@@ -38,13 +38,13 @@ export function MergeDropZone() {
       dragCounter.current = 0;
       setIsDragging(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
-      const pdfs = files.filter(isPdfFile);
-      if (pdfs.length === 0) {
-        setError('That was not a PDF file.');
+      const supported = files.filter(isSupportedFile);
+      if (supported.length === 0) {
+        setError('That was not a PDF or image file.');
         setTimeout(() => setError(null), 2500);
         return;
       }
-      mergePdfFiles(pdfs).catch((err) => {
+      mergeFiles(supported).catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
         setTimeout(() => setError(null), 4000);
       });
@@ -70,14 +70,14 @@ export function MergeDropZone() {
         {isMerging ? (
           <>
             <div className="merge-drop__spinner" />
-            <p>Merging PDFs…</p>
+            <p>Adding to document…</p>
           </>
         ) : error ? (
           <p className="merge-drop__error">{error}</p>
         ) : (
           <>
             <Icon name="layers" size={30} />
-            <p>Drop PDF files here to merge them in</p>
+            <p>Drop PDF or image files here to add them in</p>
           </>
         )}
       </div>

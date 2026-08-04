@@ -23,6 +23,10 @@ export function PageCanvas({ meta, index }: { meta: PageMeta; index: number }) {
 
   useEffect(() => {
     if (!inView || meta.sourceIndex < 0 || !pdfDoc || !canvasRef.current) return;
+    // The pdf.js document can briefly lag behind a just-updated `pages` array (e.g. right after
+    // a merge, while the new document is still loading) -- skip until it catches up rather than
+    // requesting a page index the current document doesn't have yet.
+    if (meta.sourceIndex + 1 > pdfDoc.numPages) return;
     let cancelled = false;
     (async () => {
       const page = await pdfDoc.getPage(meta.sourceIndex + 1);

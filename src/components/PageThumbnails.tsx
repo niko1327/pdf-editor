@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
 import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
-import { mergePdfFiles } from '../lib/merge';
+import { mergeFiles } from '../lib/merge';
 import { Icon } from './Icon';
 import './PageThumbnails.css';
 
@@ -70,10 +70,10 @@ export function PageThumbnails() {
 
   const handleMergeFiles = async (files: File[]) => {
     try {
-      await mergePdfFiles(files);
+      await mergeFiles(files);
     } catch (err) {
       console.error(err);
-      window.alert('Could not merge that PDF: ' + (err instanceof Error ? err.message : String(err)));
+      window.alert('Could not merge that file: ' + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -123,16 +123,16 @@ export function PageThumbnails() {
           className="thumbs__action"
           type="button"
           onClick={() => mergeInputRef.current?.click()}
-          title="Append pages from one or more PDFs"
+          title="Append pages from PDFs or images"
           disabled={isMerging}
         >
           <Icon name="layers" size={16} />
-          {isMerging ? 'Merging…' : 'Merge PDF'}
+          {isMerging ? 'Merging…' : 'Add PDF or image'}
         </button>
         <input
           ref={mergeInputRef}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg"
           multiple
           hidden
           onChange={(e) => {
@@ -141,7 +141,7 @@ export function PageThumbnails() {
             e.target.value = '';
           }}
         />
-        <p className="thumbs__drophint">or drag PDF files in from your desktop</p>
+        <p className="thumbs__drophint">or drag PDFs/images in from your desktop</p>
       </div>
 
       <div className={`thumbs__selectbar${selectedPageIds.length > 0 ? ' thumbs__selectbar--active' : ''}`}>

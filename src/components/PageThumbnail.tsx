@@ -53,6 +53,7 @@ export function PageThumbnail({
   useEffect(() => {
     if (!inView || !canvasRef.current) return;
     if (meta.sourceIndex < 0 || !pdfDoc) return;
+    if (meta.sourceIndex + 1 > pdfDoc.numPages) return;
     let cancelled = false;
     (async () => {
       const page = await pdfDoc.getPage(meta.sourceIndex + 1);
