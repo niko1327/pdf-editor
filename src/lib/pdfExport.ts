@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, degrees, PDFPage } from 'pdf-lib';
+import { LineCapStyle, PDFDocument, rgb, degrees, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { DocumentEdits, PageMeta, RGB as RGBType, SourceFont } from '../types';
 import { TextDrawer } from './textDraw';
@@ -66,15 +66,17 @@ export async function buildExportedPdf(
     const annotations = annotationsByPage.get(meta.id) ?? [];
     for (const a of annotations) {
       if (a.kind === 'freehand' && a.points && a.points.length > 1) {
-        for (let i = 1; i < a.points.length; i++) {
-          page.drawLine({
-            start: a.points[i - 1],
-            end: a.points[i],
-            thickness: a.strokeWidth ?? 2,
-            color: toColor(a.color),
-            opacity: a.opacity,
-          });
-        }
+        // One stroked path with round caps (like the screen), instead of hundreds of separate
+        // line objects with gaps at the joints. drawSvgPath flips y, so feed it -y.
+        const d = a.points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${-p.y}`).join(' ');
+        page.drawSvgPath(d, {
+          x: 0,
+          y: 0,
+          borderColor: toColor(a.color),
+          borderWidth: a.strokeWidth ?? 2,
+          borderOpacity: a.opacity,
+          borderLineCap: LineCapStyle.Round,
+        });
       } else if (a.kind === 'highlight') {
         page.drawRectangle({
           x: a.x,
