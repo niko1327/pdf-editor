@@ -29,6 +29,18 @@ function snapshot(pages: PageMeta[], edits: DocumentEdits): HistorySnapshot {
   return structuredClone({ pages: plainPages, edits: plainEdits });
 }
 
+/** Duplicated pages keep their added text, images, annotations and text edits. */
+function copyPageEdits(edits: DocumentEdits, fromPageId: string, toPageId: string) {
+  for (const key of ['textEdits', 'addedTexts', 'addedImages', 'annotations'] as const) {
+    const bucket = edits[key] as Record<string, { id: string; pageId: string }>;
+    for (const item of Object.values(bucket)) {
+      if (item.pageId !== fromPageId) continue;
+      const clone = { ...structuredClone(isDraft(item) ? current(item) : item), id: crypto.randomUUID(), pageId: toPageId };
+      bucket[clone.id] = clone;
+    }
+  }
+}
+
 interface DocumentState {
   fileName: string | null;
   originalBytes: ArrayBuffer | null;
@@ -64,6 +76,7 @@ interface DocumentState {
   toggleTheme: () => void;
   setSaving: (v: boolean) => void;
   setMerging: (v: boolean) => void;
+  markSaved: () => void;
 
   commit: (mutate: (draft: { pages: PageMeta[]; edits: DocumentEdits }) => void) => void;
   undo: () => void;
@@ -182,6 +195,10 @@ export const useDocStore = create<DocumentState>()(
       set((s) => {
         s.isMerging = v;
       }),
+    markSaved: () =>
+      set((s) => {
+        s.isDirty = false;
+      }),
 
     commit: (mutate) =>
       set((s) => {
@@ -204,6 +221,7 @@ export const useDocStore = create<DocumentState>()(
         s.pages = prev.pages;
         s.edits = prev.edits;
         s.selectedId = null;
+        s.isDirty = true;
       }),
     redo: () =>
       set((s) => {
@@ -213,6 +231,7 @@ export const useDocStore = create<DocumentState>()(
         s.pages = next.pages;
         s.edits = next.edits;
         s.selectedId = null;
+        s.isDirty = true;
       }),
 
     upsertTextEdit: (edit) => get().commit((d) => { d.edits.textEdits[edit.id] = edit; }),
@@ -266,6 +285,7 @@ export const useDocStore = create<DocumentState>()(
         if (idx === -1) return;
         const copy: PageMeta = { ...d.pages[idx], id: crypto.randomUUID() };
         d.pages.splice(idx + 1, 0, copy);
+        copyPageEdits(d.edits, pageId, copy.id);
       }),
     insertBlankPage: (afterPageId, width, height) =>
       get().commit((d) => {
@@ -334,7 +354,11 @@ export const useDocStore = create<DocumentState>()(
         const next: PageMeta[] = [];
         for (const page of d.pages) {
           next.push(page);
-          if (ids.has(page.id)) next.push({ ...page, id: crypto.randomUUID() });
+          if (ids.has(page.id)) {
+            const copy = { ...page, id: crypto.randomUUID() };
+            next.push(copy);
+            copyPageEdits(d.edits, page.id, copy.id);
+          }
         }
         d.pages = next;
       });

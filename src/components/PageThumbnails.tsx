@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
-import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
+import { exportPdfInWorker, downloadPdf, confirmUnsupportedChars } from '../lib/exportClient';
 import { mergeFiles } from '../lib/merge';
 import { Icon } from './Icon';
 import './PageThumbnails.css';
@@ -91,6 +91,7 @@ export function PageThumbnails() {
     const selectedSet = new Set(selectedPageIds);
     const subset = pages.filter((p) => selectedSet.has(p.id));
     if (subset.length === 0) return;
+    if (!confirmUnsupportedChars(edits)) return;
     const positions = pages.reduce<number[]>((acc, p, i) => {
       if (selectedSet.has(p.id)) acc.push(i + 1);
       return acc;

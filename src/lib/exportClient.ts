@@ -1,4 +1,6 @@
 import type { ExportInput } from './pdfExport';
+import { findUnsupportedChars, REPLACEMENT_CHAR } from './winAnsi';
+import { useDocStore } from '../store/documentStore';
 
 /** Runs the pdf-lib save in a Web Worker so exporting a large document never freezes the UI. */
 export function exportPdfInWorker(input: ExportInput): Promise<Uint8Array> {
@@ -27,4 +29,37 @@ export function downloadPdf(bytes: Uint8Array, filename: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Asks before exporting text the built-in fonts can't draw. Returns false if the user cancels. */
+export function confirmUnsupportedChars(edits: ExportInput['edits']): boolean {
+  const missing = findUnsupportedChars(edits);
+  if (missing.length === 0) return true;
+  const shown = missing.slice(0, 20).join(' ') + (missing.length > 20 ? ' …' : '');
+  return window.confirm(
+    `Some characters in your text can't be drawn with the built-in PDF fonts ` +
+      `(Helvetica, Times, Courier) and will appear as "${REPLACEMENT_CHAR}" in the exported file:\n\n` +
+      `${shown}\n\nExport anyway?`,
+  );
+}
+
+/** Exports the whole open document and downloads it. Shared by the Export button and Ctrl+S. */
+export async function saveDocument(): Promise<void> {
+  const { originalBytes, pages, edits, fileName, isSaving, setSaving } = useDocStore.getState();
+  if (!originalBytes || isSaving) return;
+  if (!confirmUnsupportedChars(edits)) return;
+  setSaving(true);
+  try {
+    const bytes = await exportPdfInWorker({ originalBytes, pages, edits });
+    const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
+    downloadPdf(bytes, `${base}-edited.pdf`);
+    // Only mark clean if nothing changed while the export was running.
+    const now = useDocStore.getState();
+    if (now.pages === pages && now.edits === edits) now.markSaved();
+  } catch (err) {
+    console.error(err);
+    window.alert('Export failed: ' + (err instanceof Error ? err.message : String(err)));
+  } finally {
+    setSaving(false);
+  }
 }

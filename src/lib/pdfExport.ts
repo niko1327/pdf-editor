@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb, degrees, PDFFont, PDFPage } from 'pdf-
 import type { DocumentEdits, FontFamily, PageMeta, RGB as RGBType } from '../types';
 import { standardFontFor } from './fonts';
 import { coverRectFor } from './textBox';
+import { toWinAnsi } from './winAnsi';
 
 export interface ExportInput {
   originalBytes: ArrayBuffer;
@@ -99,7 +100,7 @@ export async function buildExportedPdf({ originalBytes, pages, edits }: ExportIn
       });
       if (edit.text.length > 0) {
         const font = await getFont(edit.fontFamily, edit.bold, edit.italic);
-        page.drawText(edit.text, {
+        page.drawText(toWinAnsi(edit.text), {
           x: edit.x,
           y: edit.y,
           size: edit.fontSize,
@@ -113,10 +114,10 @@ export async function buildExportedPdf({ originalBytes, pages, edits }: ExportIn
     for (const t of addedTexts) {
       if (t.text.length === 0) continue;
       const font = await getFont(t.fontFamily, t.bold, t.italic);
-      const lines = t.text.split('\n');
+      const lines = t.text.split(/\r?\n/);
       let cursorY = t.y + t.height - t.fontSize;
       for (const line of lines) {
-        page.drawText(line, {
+        page.drawText(toWinAnsi(line), {
           x: t.x,
           y: cursorY,
           size: t.fontSize,

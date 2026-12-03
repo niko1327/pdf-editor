@@ -4,10 +4,12 @@ import { PageViewer } from './PageViewer';
 import { PropertiesPanel } from './PropertiesPanel';
 import { MergeDropZone } from './MergeDropZone';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { useUnsavedChangesWarning } from '../hooks/useUnsavedChangesWarning';
 import './EditorShell.css';
 
 export function EditorShell() {
   useKeyboardShortcuts();
+  useUnsavedChangesWarning();
   return (
     <div className="editor-shell">
       <Toolbar />

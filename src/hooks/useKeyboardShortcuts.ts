@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useDocStore } from '../store/documentStore';
-import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
+import { saveDocument } from '../lib/exportClient';
 
 function isTypingTarget(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -12,29 +12,22 @@ export function useKeyboardShortcuts() {
     const onKeyDown = async (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       const store = useDocStore.getState();
+      // Inside a text field, Ctrl+Z/Y must undo the typing, not the whole document.
+      const typing = isTypingTarget(e.target);
 
-      if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      if (!typing && mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
         store.undo();
         return;
       }
-      if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) {
+      if (!typing && ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z'))) {
         e.preventDefault();
         store.redo();
         return;
       }
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        const { originalBytes, pages, edits, fileName, isSaving, setSaving } = useDocStore.getState();
-        if (!originalBytes || isSaving) return;
-        setSaving(true);
-        try {
-          const bytes = await exportPdfInWorker({ originalBytes, pages, edits });
-          const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
-          downloadPdf(bytes, `${base}-edited.pdf`);
-        } finally {
-          setSaving(false);
-        }
+        await saveDocument();
         return;
       }
       if (mod && (e.key === '=' || e.key === '+')) {
@@ -58,7 +51,7 @@ export function useKeyboardShortcuts() {
         if (store.selectedPageIds.length > 0) store.clearPageSelection();
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !isTypingTarget(e.target)) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) {
         if (store.selectedPageIds.length > 0) {
           if (store.selectedPageIds.length >= store.pages.length) {
             window.alert('A document needs at least one page.');

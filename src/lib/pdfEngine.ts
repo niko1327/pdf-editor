@@ -177,32 +177,34 @@ export function sampleRunColor(
     return { r: 0, g: 0, b: 0 };
   }
 
-  const bg = { r: 255, g: 255, b: 255 };
-  let sumR = 0;
-  let sumG = 0;
-  let sumB = 0;
-  let count = 0;
-  const stride = Math.max(1, Math.floor(Math.max(w, h) / 40));
+  // Background = the brightest corner-ish colour; text = the pixels that differ from it MOST.
+  // Averaging every non-background pixel (the old approach) pulled in the soft anti-aliased
+  // edges of each glyph, so solid black text came back as a washed-out gray.
+  const px = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return { r: data.data[i], g: data.data[i + 1], b: data.data[i + 2] };
+  };
+  const corners = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
+  const bg = corners.reduce((a, c) => (c.r + c.g + c.b > a.r + a.g + a.b ? c : a));
+  const dist = (c: RGB) => Math.abs(c.r - bg.r) + Math.abs(c.g - bg.g) + Math.abs(c.b - bg.b);
+
+  const ink: { c: RGB; d: number }[] = [];
+  const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 6000)));
   for (let py = 0; py < h; py += stride) {
-    for (let px = 0; px < w; px += stride) {
-      const i = (py * w + px) * 4;
-      const r = data.data[i];
-      const g = data.data[i + 1];
-      const b = data.data[i + 2];
-      const dist = Math.abs(r - bg.r) + Math.abs(g - bg.g) + Math.abs(b - bg.b);
-      if (dist > 90) {
-        sumR += r;
-        sumG += g;
-        sumB += b;
-        count++;
-      }
+    for (let px2 = 0; px2 < w; px2 += stride) {
+      const c = px(px2, py);
+      const d = dist(c);
+      if (d > 90) ink.push({ c, d });
     }
   }
-  if (count === 0) return { r: 0, g: 0, b: 0 };
+  if (ink.length === 0) return { r: 0, g: 0, b: 0 };
+  ink.sort((a, b) => b.d - a.d);
+  const core = ink.slice(0, Math.max(1, Math.ceil(ink.length * 0.3)));
+  const sum = core.reduce((a, { c }) => ({ r: a.r + c.r, g: a.g + c.g, b: a.b + c.b }), { r: 0, g: 0, b: 0 });
   return {
-    r: Math.round(sumR / count),
-    g: Math.round(sumG / count),
-    b: Math.round(sumB / count),
+    r: Math.round(sum.r / core.length),
+    g: Math.round(sum.g / core.length),
+    b: Math.round(sum.b / core.length),
   };
 }
 

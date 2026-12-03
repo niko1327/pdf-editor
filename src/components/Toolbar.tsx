@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { Icon } from './Icon';
-import { exportPdfInWorker, downloadPdf } from '../lib/exportClient';
+import { saveDocument } from '../lib/exportClient';
 import { CompressModal } from './CompressModal';
 import type { AnnotationKind, ToolId } from '../types';
 import './Toolbar.css';
@@ -37,26 +37,11 @@ export function Toolbar() {
   const closeDocument = useDocStore((s) => s.closeDocument);
   const draftAnnotation = useDocStore((s) => s.draftAnnotation);
   const setDraftAnnotation = useDocStore((s) => s.setDraftAnnotation);
-  const setSaving = useDocStore((s) => s.setSaving);
 
   const [closeConfirm, setCloseConfirm] = useState(false);
   const [compressOpen, setCompressOpen] = useState(false);
 
-  const handleSave = async () => {
-    const { originalBytes, pages, edits } = useDocStore.getState();
-    if (!originalBytes) return;
-    setSaving(true);
-    try {
-      const bytes = await exportPdfInWorker({ originalBytes, pages, edits });
-      const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
-      downloadPdf(bytes, `${base}-edited.pdf`);
-    } catch (err) {
-      console.error(err);
-      window.alert('Export failed: ' + (err instanceof Error ? err.message : String(err)));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const handleSave = () => void saveDocument();
 
   return (
     <header className="toolbar">
