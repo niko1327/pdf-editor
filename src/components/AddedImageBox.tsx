@@ -65,6 +65,7 @@ export function AddedImageBox({
               removeAddedImage(image.id);
             }}
             title="Delete"
+            aria-label="Delete"
             type="button"
           >
             ×

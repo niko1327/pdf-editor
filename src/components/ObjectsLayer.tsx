@@ -3,6 +3,7 @@ import { useDocStore } from '../store/documentStore';
 import { useDragMove } from '../hooks/useDragMove';
 import { rgbToCss } from '../lib/pdfEngine';
 import { AddedTextBox } from './AddedTextBox';
+import { requestTextEdit } from '../lib/pendingEdit';
 import { AddedImageBox } from './AddedImageBox';
 import type { PageFrame } from '../lib/pageFrame';
 import type { Annotation, PageMeta } from '../types';
@@ -23,6 +24,7 @@ export function ObjectsLayer({ pageMeta, frame, rotation, zoom }: Props) {
   const draftText = useDocStore((s) => s.draftText);
   const draftAnnotation = useDocStore((s) => s.draftAnnotation);
   const setSelected = useDocStore((s) => s.setSelected);
+  const setTool = useDocStore((s) => s.setTool);
   const addImage = useDocStore((s) => s.addImage);
 
   const layerRef = useRef<HTMLDivElement | null>(null);
@@ -59,6 +61,9 @@ export function ObjectsLayer({ pageMeta, frame, rotation, zoom }: Props) {
         color: draftText.color,
         text: 'Text',
       });
+      // Straight into typing, then back to Select so the new box can be moved right away.
+      requestTextEdit(id);
+      setTool('select');
       setSelected(id);
     } else if (tool === 'addImage') {
       pendingImagePos.current = clientToPdf(e.clientX, e.clientY);
@@ -143,6 +148,7 @@ export function ObjectsLayer({ pageMeta, frame, rotation, zoom }: Props) {
       bytes,
       mime,
     });
+    setTool('select');
     setSelected(id);
   };
 
@@ -288,6 +294,7 @@ function AnnotationShape({ annotation, frame }: { annotation: Annotation; frame:
             removeAnnotation(annotation.id);
           }}
           title="Delete"
+            aria-label="Delete"
           type="button"
         >
           ×

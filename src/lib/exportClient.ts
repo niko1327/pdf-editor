@@ -1,5 +1,6 @@
 import type { ExportInput } from './pdfExport';
 import { REPLACEMENT_CHAR } from './winAnsi';
+import { toast } from './toast';
 import { useDocStore } from '../store/documentStore';
 
 export interface ExportResult {
@@ -41,27 +42,32 @@ export function downloadPdf(bytes: Uint8Array, filename: string): void {
 export function reportReplacedChars(replaced: string[]): void {
   if (replaced.length === 0) return;
   const shown = replaced.slice(0, 20).join(' ') + (replaced.length > 20 ? ' …' : '');
-  window.alert(
-    `Exported. A few characters aren't in any available font and appear as "${REPLACEMENT_CHAR}" in the file:\n\n${shown}`,
-  );
+  toast(`Some characters aren't in any available font and appear as "${REPLACEMENT_CHAR}": ${shown}`, {
+    kind: 'warning',
+    durationMs: 10000,
+  });
 }
 
 /** Exports the whole open document and downloads it. Shared by the Export button and Ctrl+S. */
-export async function saveDocument(): Promise<void> {
+export async function saveDocument(): Promise<boolean> {
   const { originalBytes, pages, edits, sourceFonts, fileName, isSaving, setSaving } = useDocStore.getState();
-  if (!originalBytes || isSaving) return;
+  if (!originalBytes || isSaving) return false;
   setSaving(true);
   try {
     const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages, edits, sourceFonts });
     const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
-    downloadPdf(bytes, `${base}-edited.pdf`);
+    const name = `${base}-edited.pdf`;
+    downloadPdf(bytes, name);
+    toast(`Downloaded ${name}`, { kind: 'success' });
     reportReplacedChars(replaced);
     // Only mark clean if nothing changed while the export was running.
     const now = useDocStore.getState();
     if (now.pages === pages && now.edits === edits) now.markSaved();
+    return true;
   } catch (err) {
     console.error(err);
-    window.alert('Export failed: ' + (err instanceof Error ? err.message : String(err)));
+    toast('Export failed: ' + (err instanceof Error ? err.message : String(err)), { kind: 'error' });
+    return false;
   } finally {
     setSaving(false);
   }

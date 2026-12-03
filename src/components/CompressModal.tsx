@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { compressPdf, formatBytes, COMPRESS_PRESETS, type CompressPreset } from '../lib/compress';
 import { downloadPdf } from '../lib/exportClient';
@@ -13,6 +13,17 @@ export function CompressModal({ onClose }: { onClose: () => void }) {
   const [progress, setProgress] = useState({ page: 0, total: 0 });
   const [result, setResult] = useState<{ bytes: Uint8Array; originalSize: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && status !== 'working') {
+        e.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [status, onClose]);
 
   const preset = COMPRESS_PRESETS.find((p) => p.id === presetId)!;
 
@@ -51,9 +62,9 @@ export function CompressModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="compress-modal__overlay" onClick={status === 'working' ? undefined : onClose}>
-      <div className="compress-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="compress-modal" role="dialog" aria-modal="true" aria-labelledby="compress-title" onClick={(e) => e.stopPropagation()}>
         <div className="compress-modal__header">
-          <h2>Compress PDF</h2>
+          <h2 id="compress-title">Compress PDF</h2>
           {status !== 'working' && (
             <button className="compress-modal__close" onClick={onClose} type="button" aria-label="Close">
               <Icon name="close" size={16} />

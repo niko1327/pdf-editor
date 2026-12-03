@@ -1,3 +1,7 @@
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // Same font files the export embeds, so on-screen text matches the saved PDF exactly.

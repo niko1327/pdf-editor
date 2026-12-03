@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
+import { toast } from '../lib/toast';
 import { exportPdfInWorker, downloadPdf, reportReplacedChars } from '../lib/exportClient';
 import { mergeFiles } from '../lib/merge';
 import { Icon } from './Icon';
@@ -37,6 +38,13 @@ export function PageThumbnails() {
   const insertBlankPage = useDocStore((s) => s.insertBlankPage);
   const reorderPages = useDocStore((s) => s.reorderPages);
   const isMerging = useDocStore((s) => s.isMerging);
+  const edits = useDocStore((s) => s.edits);
+  const editedPages = new Set<string>([
+    ...Object.values(edits.textEdits).map((x) => x.pageId),
+    ...Object.values(edits.addedTexts).map((x) => x.pageId),
+    ...Object.values(edits.addedImages).map((x) => x.pageId),
+    ...Object.values(edits.annotations).map((x) => x.pageId),
+  ]);
 
   const selectedPageIds = useDocStore((s) => s.selectedPageIds);
   const togglePageSelection = useDocStore((s) => s.togglePageSelection);
@@ -73,17 +81,11 @@ export function PageThumbnails() {
       await mergeFiles(files);
     } catch (err) {
       console.error(err);
-      window.alert('Could not merge that file: ' + (err instanceof Error ? err.message : String(err)));
+      toast('Could not add that file: ' + (err instanceof Error ? err.message : String(err)), { kind: 'error' });
     }
   };
 
-  const handleBulkDelete = () => {
-    if (selectedPageIds.length >= pages.length) {
-      window.alert('A document needs at least one page.');
-      return;
-    }
-    deleteSelectedPages();
-  };
+  const handleBulkDelete = () => deleteSelectedPages();
 
   const handleExportSelection = async () => {
     const { originalBytes, edits, sourceFonts, fileName } = useDocStore.getState();
@@ -99,10 +101,12 @@ export function PageThumbnails() {
     try {
       const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages: subset, edits, sourceFonts });
       const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
-      downloadPdf(bytes, `${base}-p${formatPageRanges(positions)}.pdf`);
+      const name = `${base}-p${formatPageRanges(positions)}.pdf`;
+      downloadPdf(bytes, name);
+      toast(`Downloaded ${name}`, { kind: 'success' });
       reportReplacedChars(replaced);
     } catch (err) {
-      window.alert('Could not export the selected pages: ' + (err instanceof Error ? err.message : String(err)));
+      toast('Could not export the selected pages: ' + (err instanceof Error ? err.message : String(err)), { kind: 'error' });
     } finally {
       setExportingSelection(false);
     }
@@ -207,15 +211,17 @@ export function PageThumbnails() {
               scrollToPage(p.id);
             }}
             onToggleCheck={(shiftKey) => togglePageSelection(p.id, shiftKey)}
+            edited={editedPages.has(p.id)}
             onDragStart={() => setDraggingId(p.id)}
+            onDragEnd={() => {
+              setDraggingId(null);
+              setOverId(null);
+            }}
             onDragOver={() => setOverId(p.id)}
             onDrop={() => handleDrop(p.id)}
             onRotate={() => rotatePage(p.id, 90)}
             onDuplicate={() => duplicatePage(p.id)}
-            onDelete={() => {
-              if (pages.length > 1) deletePage(p.id);
-              else window.alert('A document needs at least one page.');
-            }}
+            onDelete={() => deletePage(p.id)}
             onInsertAfter={() => insertBlankPage(p.id, p.width, p.height)}
           />
         ))}

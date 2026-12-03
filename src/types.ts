@@ -151,4 +151,6 @@ export interface DocumentEdits {
 export interface HistorySnapshot {
   pages: PageMeta[];
   edits: DocumentEdits;
+  /** Document revision this snapshot represents (for the "exported" status). */
+  revision: number;
 }

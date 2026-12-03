@@ -332,3 +332,35 @@
 .thumbs__selectactions-danger:hover {
   border-color: var(--danger) !important;
 }
+
+/* Keyboard users get the same controls as mouse hover. */
+.thumb__frame:focus-within .thumb__hover-actions,
+.thumb:focus-visible .thumb__hover-actions {
+  opacity: 1;
+  transform: translateY(0);
+}
+.thumb__frame:focus-within .thumb__quick-delete,
+.thumb:focus-visible .thumb__quick-delete,
+.thumb__frame:focus-within .thumb__check,
+.thumb:focus-visible .thumb__check {
+  opacity: 1;
+}
+.thumb:focus-visible {
+  outline: none;
+}
+.thumb:focus-visible .thumb__frame {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.thumb__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.thumb__edited {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}

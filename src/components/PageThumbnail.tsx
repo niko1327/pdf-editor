@@ -12,6 +12,8 @@ interface Props {
   checked: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
+  edited: boolean;
+  onDragEnd: () => void;
   onSelect: () => void;
   onToggleCheck: (shiftKey: boolean) => void;
   onDragStart: () => void;
@@ -30,6 +32,8 @@ export function PageThumbnail({
   checked,
   isDragging,
   isDropTarget,
+  edited,
+  onDragEnd,
   onSelect,
   onToggleCheck,
   onDragStart,
@@ -70,7 +74,24 @@ export function PageThumbnail({
       ref={ref}
       className={`thumb${active ? ' thumb--active' : ''}${checked ? ' thumb--checked' : ''}${isDragging ? ' thumb--dragging' : ''}${isDropTarget ? ' thumb--drop-target' : ''}`}
       draggable
-      onDragStart={onDragStart}
+      role="button"
+      tabIndex={0}
+      aria-label={`Page ${index + 1}${edited ? ', edited' : ''}${active ? ', current' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+      onDragStart={(e) => {
+        // Firefox won't start a drag without data.
+        e.dataTransfer.setData('text/plain', `page-${index + 1}`);
+        e.dataTransfer.effectAllowed = 'move';
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
       onDragOver={(e) => {
         e.preventDefault();
         onDragOver();
@@ -96,7 +117,8 @@ export function PageThumbnail({
         <button
           type="button"
           className="thumb__quick-delete"
-          title="Delete page"
+          title={`Delete page ${index + 1}`}
+          aria-label={`Delete page ${index + 1}`}
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
@@ -106,18 +128,21 @@ export function PageThumbnail({
         </button>
 
         <div className="thumb__hover-actions" onClick={(e) => e.stopPropagation()}>
-          <button type="button" title="Rotate" onClick={onRotate}>
+          <button type="button" title="Rotate 90°" aria-label={`Rotate page ${index + 1}`} onClick={onRotate}>
             <Icon name="rotate" size={16} />
           </button>
-          <button type="button" title="Duplicate" onClick={onDuplicate}>
+          <button type="button" title="Duplicate" aria-label={`Duplicate page ${index + 1}`} onClick={onDuplicate}>
             <Icon name="duplicate" size={16} />
           </button>
-          <button type="button" title="Insert blank after" onClick={onInsertAfter}>
+          <button type="button" title="Insert blank page after" aria-label={`Insert blank page after page ${index + 1}`} onClick={onInsertAfter}>
             <Icon name="insert" size={16} />
           </button>
         </div>
       </div>
-      <span className="thumb__label mono">{index + 1}</span>
+      <span className="thumb__label mono">
+        {index + 1}
+        {edited && <span className="thumb__edited" title="This page has edits" />}
+      </span>
     </div>
   );
 }

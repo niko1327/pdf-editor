@@ -1,0 +1,47 @@
+.compress-modal.shortcuts {
+  width: min(760px, calc(100vw - 32px));
+}
+.shortcuts__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px 24px;
+  margin: 6px 0 10px;
+}
+.shortcuts__grid h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.shortcuts__grid dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.shortcuts__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shortcuts__row dt {
+  flex: none;
+}
+.shortcuts__row dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-1);
+  text-align: right;
+}
+.shortcuts kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.15));
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg-0);
+  font: 600 11.5px/1.5 var(--font-mono);
+  color: var(--ink-0);
+  white-space: nowrap;
+}

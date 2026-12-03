@@ -3,6 +3,7 @@ import { PageThumbnails } from './PageThumbnails';
 import { PageViewer } from './PageViewer';
 import { PropertiesPanel } from './PropertiesPanel';
 import { MergeDropZone } from './MergeDropZone';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useUnsavedChangesWarning } from '../hooks/useUnsavedChangesWarning';
 import './EditorShell.css';
@@ -19,6 +20,7 @@ export function EditorShell() {
         <PropertiesPanel />
       </div>
       <MergeDropZone />
+      <ShortcutsDialog />
     </div>
   );
 }

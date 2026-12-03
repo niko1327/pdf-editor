@@ -51,6 +51,13 @@ export function PageCanvas({ meta, index }: { meta: PageMeta; index: number }) {
       ref={ref}
       className="page-canvas"
       style={{ width: frame.cssWidth, height: frame.cssHeight, contentVisibility: 'auto', containIntrinsicSize: `${frame.cssWidth}px ${frame.cssHeight}px` }}
+      onClick={(e) => {
+        // Clicking bare page (not an object) clears the selection, like any design tool.
+        const t = e.target as HTMLElement;
+        if (t === e.currentTarget || t.matches('canvas, .page-canvas__blank, .text-layer__run--dblclick')) {
+          useDocStore.getState().setSelected(null);
+        }
+      }}
     >
       {meta.sourceIndex < 0 ? (
         <div className="page-canvas__blank" />

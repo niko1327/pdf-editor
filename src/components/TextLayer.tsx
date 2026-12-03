@@ -5,7 +5,7 @@ import { coverRectForRun, editSegments, sourceCssFamily, textBoxFor } from '../l
 import { CSS_FONT_STACK } from '../lib/fonts';
 import { useDragMove } from '../hooks/useDragMove';
 import type { PageFrame } from '../lib/pageFrame';
-import type { PageMeta, TextEdit, TextRun } from '../types';
+import type { PageMeta, SourceFont, TextEdit, TextRun } from '../types';
 import './TextLayer.css';
 
 interface Props {
@@ -29,7 +29,11 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
   const registerSourceFont = useDocStore((s) => s.registerSourceFont);
   const [editingRunId, setEditingRunId] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState('');
+  const [editingSrc, setEditingSrc] = useState<SourceFont | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // Guards against the blur that follows Enter/Escape committing (or re-committing) the draft.
+  const settledRef = useRef(false);
+  const canDoubleClickEdit = tool === 'select' || tool === 'editText';
 
   useEffect(() => {
     if (editingRunId) {
@@ -40,11 +44,27 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
 
   const startEdit = (run: TextRun) => {
     const existing = edits[editIdFor(pageMeta.id, run.id)];
+    // Type in the document's own font from the first keystroke, so what you see is what exports.
+    let src: SourceFont | null = null;
+    if (existing) src = existing.useSourceFont && existing.sourceFontKey ? sourceFonts[existing.sourceFontKey] ?? null : null;
+    else if (page) {
+      src = getSourceFont(page, run.sourceFontId);
+      if (src) registerSourceFont(src);
+    }
+    settledRef.current = false;
+    setEditingSrc(src);
     setDraftValue(existing ? existing.text : run.str);
     setEditingRunId(run.id);
   };
 
+  const cancelEdit = () => {
+    settledRef.current = true;
+    setEditingRunId(null);
+  };
+
   const commitEdit = async (run: TextRun) => {
+    if (settledRef.current) return;
+    settledRef.current = true;
     const editId = editIdFor(pageMeta.id, run.id);
     const existing = edits[editId];
     setEditingRunId(null);
@@ -126,7 +146,7 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
 
         if (editingRunId === run.id) {
           const base = edit ?? run;
-          const src = edit?.useSourceFont && edit.sourceFontKey ? sourceFonts[edit.sourceFontKey] : undefined;
+          const src = editingSrc;
           const r = frame.toCssRect(base.x, base.y - base.fontSize * 0.3, Math.max(run.width, 40), base.fontSize * 1.4);
           return (
             <div key={run.id} className="text-layer__editbox-anchor" style={r}>
@@ -145,13 +165,20 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
                 onChange={(e) => setDraftValue(e.target.value)}
                 onBlur={() => void commitEdit(run)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setEditingRunId(null);
+                  e.stopPropagation();
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancelEdit();
+                  }
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void commitEdit(run);
                   }
                 }}
               />
+              <div className="text-layer__edithint" aria-hidden="true">
+                <kbd>Enter</kbd> apply · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>Esc</kbd> cancel
+              </div>
             </div>
           );
         }
@@ -171,12 +198,22 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
 
         const cover = coverRectForRun(run);
         const r = frame.toCssRect(cover.x, cover.y, cover.width, cover.height);
+        if (!canDoubleClickEdit) return null;
         return (
           <div
             key={run.id}
-            className={`text-layer__run${interactive ? ' text-layer__run--interactive' : ''}`}
+            className={`text-layer__run${interactive ? ' text-layer__run--interactive' : ' text-layer__run--dblclick'}`}
             style={r}
-            onClick={() => interactive && startEdit(run)}
+            onClick={(e) => {
+              if (!interactive) return;
+              e.stopPropagation();
+              startEdit(run);
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              startEdit(run);
+            }}
+            title={interactive ? 'Click to edit this line' : 'Double-click to edit this line'}
           />
         );
       })}

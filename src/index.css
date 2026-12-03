@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-
 :root {
   --bg-0: #f4f3f0;
   --bg-1: #ffffff;
@@ -7,7 +5,7 @@
   --bg-3: #dedad2;
   --ink-0: #16151a;
   --ink-1: #45443f;
-  --ink-2: #837f74;
+  --ink-2: #6b675e;
   --line: #d8d4cb;
   --accent: #b5560c;
   --accent-ink: #fff7ee;
@@ -16,7 +14,7 @@
   --danger: #b0362c;
   --focus-ring: #b5560c;
 
-  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Manrope Variable', 'Manrope', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
   color-scheme: light;
@@ -29,7 +27,7 @@
   --bg-3: #2c2c31;
   --ink-0: #f3f1ea;
   --ink-1: #c8c4b8;
-  --ink-2: #83807a;
+  --ink-2: #9a968e;
   --line: #333338;
   --accent: #e08a3e;
   --accent-ink: #1a1206;
@@ -48,7 +46,7 @@
     --bg-3: #2c2c31;
     --ink-0: #f3f1ea;
     --ink-1: #c8c4b8;
-    --ink-2: #83807a;
+    --ink-2: #9a968e;
     --line: #333338;
     --accent: #e08a3e;
     --accent-ink: #1a1206;
@@ -109,4 +107,25 @@ button {
 }
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* One visible, consistent keyboard focus ring everywhere (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

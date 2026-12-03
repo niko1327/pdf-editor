@@ -147,3 +147,34 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.props__swatch {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-1);
+  cursor: pointer;
+}
+.props__swatch input[type='color'] {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.props__secondary {
+  margin-top: auto;
+  height: 42px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line);
+  background: var(--bg-0);
+  color: var(--ink-0);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.props__secondary:hover {
+  border-color: var(--ink-2);
+  background: var(--bg-2);
+}

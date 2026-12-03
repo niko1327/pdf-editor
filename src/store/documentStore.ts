@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { current, isDraft } from 'immer';
+import { toast } from '../lib/toast';
 import type {
   AddedImage,
   AddedText,
@@ -24,11 +25,20 @@ function emptyEdits(): DocumentEdits {
 
 /** Immer hands us Proxy drafts inside a producer; structuredClone can't clone those directly,
  * so unwrap to a plain value with `current()` first. */
-function snapshot(pages: PageMeta[], edits: DocumentEdits): HistorySnapshot {
+function snapshot(pages: PageMeta[], edits: DocumentEdits, revision: number): HistorySnapshot {
   const plainPages = isDraft(pages) ? current(pages) : pages;
   const plainEdits = isDraft(edits) ? current(edits) : edits;
-  return structuredClone({ pages: plainPages, edits: plainEdits });
+  return { ...structuredClone({ pages: plainPages, edits: plainEdits }), revision };
 }
+
+let revisionCounter = 0;
+/** Rapid changes to the same thing (typing in a field, dragging a color picker, holding an arrow
+ * key) are merged into one undo step instead of flooding the 60-step history. */
+let lastCoalesce: { key: string; at: number } | null = null;
+const COALESCE_MS = 1200;
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const undoAction = () => ({ label: 'Undo', run: () => useDocStore.getState().undo() });
 
 /** Duplicated pages keep their added text, images, annotations and text edits. */
 function copyPageEdits(edits: DocumentEdits, fromPageId: string, toPageId: string) {
@@ -65,6 +75,11 @@ interface DocumentState {
 
   past: HistorySnapshot[];
   future: HistorySnapshot[];
+  /** Current document revision, and the one last exported (isDirty = they differ). */
+  revision: number;
+  savedRevision: number;
+  /** When the document was last exported (ms), or null if never. */
+  lastExportedAt: number | null;
 
   draftText: { fontFamily: FontFamily; fontSize: number; bold: boolean; italic: boolean; color: RGB };
   draftAnnotation: { kind: AnnotationKind; color: RGB; opacity: number; strokeWidth: number };
@@ -82,21 +97,21 @@ interface DocumentState {
   setMerging: (v: boolean) => void;
   markSaved: () => void;
 
-  commit: (mutate: (draft: { pages: PageMeta[]; edits: DocumentEdits }) => void) => void;
+  commit: (mutate: (draft: { pages: PageMeta[]; edits: DocumentEdits }) => void, coalesceKey?: string) => void;
   undo: () => void;
   redo: () => void;
 
   upsertTextEdit: (edit: TextEdit) => void;
   removeTextEdit: (id: string) => void;
-  updateTextEdit: (id: string, patch: Partial<TextEdit>) => void;
+  updateTextEdit: (id: string, patch: Partial<TextEdit>, coalesceKey?: string) => void;
   addText: (text: AddedText) => void;
-  updateAddedText: (id: string, patch: Partial<AddedText>) => void;
+  updateAddedText: (id: string, patch: Partial<AddedText>, coalesceKey?: string) => void;
   removeAddedText: (id: string) => void;
   addImage: (image: AddedImage) => void;
-  updateAddedImage: (id: string, patch: Partial<AddedImage>) => void;
+  updateAddedImage: (id: string, patch: Partial<AddedImage>, coalesceKey?: string) => void;
   removeAddedImage: (id: string) => void;
   addAnnotation: (a: Annotation) => void;
-  updateAnnotation: (id: string, patch: Partial<Annotation>) => void;
+  updateAnnotation: (id: string, patch: Partial<Annotation>, coalesceKey?: string) => void;
   removeAnnotation: (id: string) => void;
 
   reorderPages: (fromIndex: number, toIndex: number) => void;
@@ -139,6 +154,9 @@ export const useDocStore = create<DocumentState>()(
 
     past: [],
     future: [],
+    revision: 0,
+    savedRevision: 0,
+    lastExportedAt: null,
 
     draftText: { fontFamily: 'Arial', fontSize: 12, bold: false, italic: false, color: { r: 17, g: 17, b: 17 } },
     draftAnnotation: { kind: 'highlight', color: { r: 250, g: 204, b: 21 }, opacity: 0.4, strokeWidth: 2 },
@@ -154,6 +172,8 @@ export const useDocStore = create<DocumentState>()(
         s.edits = emptyEdits();
         s.past = [];
         s.future = [];
+        s.revision = s.savedRevision = ++revisionCounter;
+        s.lastExportedAt = null;
         s.selectedId = null;
         s.activePageId = pages[0]?.id ?? null;
         s.selectedPageIds = [];
@@ -171,6 +191,8 @@ export const useDocStore = create<DocumentState>()(
         s.edits = emptyEdits();
         s.past = [];
         s.future = [];
+        s.revision = s.savedRevision = ++revisionCounter;
+        s.lastExportedAt = null;
         s.selectedId = null;
         s.activePageId = null;
         s.selectedPageIds = [];
@@ -190,6 +212,12 @@ export const useDocStore = create<DocumentState>()(
     setSelected: (id) =>
       set((s) => {
         s.selectedId = id;
+        // Selecting an object on the page takes keyboard focus away from checked pages, so
+        // Delete removes the object, not the pages.
+        if (id) {
+          s.selectedPageIds = [];
+          s.lastClickedPageId = null;
+        }
       }),
     setActivePage: (id) =>
       set((s) => {
@@ -209,74 +237,98 @@ export const useDocStore = create<DocumentState>()(
       }),
     markSaved: () =>
       set((s) => {
+        s.savedRevision = s.revision;
         s.isDirty = false;
+        s.lastExportedAt = Date.now();
       }),
 
-    commit: (mutate) =>
+    commit: (mutate, coalesceKey) =>
       set((s) => {
-        const before = snapshot(s.pages, s.edits);
+        const now = Date.now();
+        const merge = !!coalesceKey && lastCoalesce?.key === coalesceKey && now - lastCoalesce.at < COALESCE_MS && s.past.length > 0;
+        const before = merge ? null : snapshot(s.pages, s.edits, s.revision);
         const draft = { pages: s.pages, edits: s.edits };
         mutate(draft);
         s.pages = draft.pages;
         s.edits = draft.edits;
-        s.past.push(before);
-        if (s.past.length > MAX_HISTORY) s.past.shift();
+        if (before) {
+          s.past.push(before);
+          if (s.past.length > MAX_HISTORY) s.past.shift();
+        }
+        lastCoalesce = coalesceKey ? { key: coalesceKey, at: now } : null;
         s.future = [];
-        s.isDirty = true;
+        s.revision = ++revisionCounter;
+        s.isDirty = s.revision !== s.savedRevision;
       }),
 
     undo: () =>
       set((s) => {
         const prev = s.past.pop();
         if (!prev) return;
-        s.future.push(snapshot(s.pages, s.edits));
+        lastCoalesce = null;
+        s.future.push(snapshot(s.pages, s.edits, s.revision));
         s.pages = prev.pages;
         s.edits = prev.edits;
+        s.revision = prev.revision;
         s.selectedId = null;
-        s.isDirty = true;
+        s.isDirty = s.revision !== s.savedRevision;
       }),
     redo: () =>
       set((s) => {
         const next = s.future.pop();
         if (!next) return;
-        s.past.push(snapshot(s.pages, s.edits));
+        lastCoalesce = null;
+        s.past.push(snapshot(s.pages, s.edits, s.revision));
         s.pages = next.pages;
         s.edits = next.edits;
+        s.revision = next.revision;
         s.selectedId = null;
-        s.isDirty = true;
+        s.isDirty = s.revision !== s.savedRevision;
       }),
 
     upsertTextEdit: (edit) => get().commit((d) => { d.edits.textEdits[edit.id] = edit; }),
-    removeTextEdit: (id) => get().commit((d) => { delete d.edits.textEdits[id]; }),
-    updateTextEdit: (id, patch) =>
+    removeTextEdit: (id) => {
+      get().commit((d) => { delete d.edits.textEdits[id]; });
+      toast('Line restored to original', { action: undoAction() });
+    },
+    updateTextEdit: (id, patch, coalesceKey) =>
       get().commit((d) => {
         const existing = d.edits.textEdits[id];
         if (existing) Object.assign(existing, patch);
-      }),
+      }, coalesceKey),
 
     addText: (text) => get().commit((d) => { d.edits.addedTexts[text.id] = text; }),
-    updateAddedText: (id, patch) =>
+    updateAddedText: (id, patch, coalesceKey) =>
       get().commit((d) => {
         const existing = d.edits.addedTexts[id];
         if (existing) Object.assign(existing, patch);
-      }),
-    removeAddedText: (id) => get().commit((d) => { delete d.edits.addedTexts[id]; }),
+      }, coalesceKey),
+    removeAddedText: (id) => {
+      get().commit((d) => { delete d.edits.addedTexts[id]; });
+      toast('Text box deleted', { action: undoAction() });
+    },
 
     addImage: (image) => get().commit((d) => { d.edits.addedImages[image.id] = image; }),
-    updateAddedImage: (id, patch) =>
+    updateAddedImage: (id, patch, coalesceKey) =>
       get().commit((d) => {
         const existing = d.edits.addedImages[id];
         if (existing) Object.assign(existing, patch);
-      }),
-    removeAddedImage: (id) => get().commit((d) => { delete d.edits.addedImages[id]; }),
+      }, coalesceKey),
+    removeAddedImage: (id) => {
+      get().commit((d) => { delete d.edits.addedImages[id]; });
+      toast('Image deleted', { action: undoAction() });
+    },
 
     addAnnotation: (a) => get().commit((d) => { d.edits.annotations[a.id] = a; }),
-    updateAnnotation: (id, patch) =>
+    updateAnnotation: (id, patch, coalesceKey) =>
       get().commit((d) => {
         const existing = d.edits.annotations[id];
         if (existing) Object.assign(existing, patch);
-      }),
-    removeAnnotation: (id) => get().commit((d) => { delete d.edits.annotations[id]; }),
+      }, coalesceKey),
+    removeAnnotation: (id) => {
+      get().commit((d) => { delete d.edits.annotations[id]; });
+      toast('Annotation deleted', { action: undoAction() });
+    },
 
     reorderPages: (fromIndex, toIndex) =>
       get().commit((d) => {
@@ -289,12 +341,18 @@ export const useDocStore = create<DocumentState>()(
         if (page) page.rotation = (((page.rotation + deltaDeg) % 360) + 360) % 360 as 0 | 90 | 180 | 270;
       }),
     deletePage: (pageId) => {
+      if (get().pages.length <= 1) {
+        toast('A document needs at least one page.', { kind: 'warning' });
+        return;
+      }
+      const num = get().pages.findIndex((p) => p.id === pageId) + 1;
       get().commit((d) => {
         d.pages = d.pages.filter((p) => p.id !== pageId);
       });
       set((s) => {
         s.selectedPageIds = s.selectedPageIds.filter((id) => id !== pageId);
       });
+      toast(`Page ${num} deleted`, { action: undoAction() });
     },
     duplicatePage: (pageId) =>
       get().commit((d) => {
@@ -349,6 +407,11 @@ export const useDocStore = create<DocumentState>()(
       }),
     deleteSelectedPages: () => {
       const ids = new Set(get().selectedPageIds);
+      if (ids.size === 0) return;
+      if (ids.size >= get().pages.length) {
+        toast('A document needs at least one page — keep at least one unchecked.', { kind: 'warning' });
+        return;
+      }
       get().commit((d) => {
         d.pages = d.pages.filter((p) => !ids.has(p.id));
       });
@@ -356,6 +419,7 @@ export const useDocStore = create<DocumentState>()(
         s.selectedPageIds = [];
         s.lastClickedPageId = null;
       });
+      toast(`${plural(ids.size, 'page')} deleted`, { action: undoAction() });
     },
     rotateSelectedPages: (deltaDeg) => {
       const ids = new Set(get().selectedPageIds);

@@ -5,6 +5,8 @@ import { CSS_FONT_STACK } from '../lib/fonts';
 import { rgbToCss } from '../lib/pdfEngine';
 import { rotatedContentBox, type PageFrame } from '../lib/pageFrame';
 import type { AddedText } from '../types';
+import { takeTextEditRequest } from '../lib/pendingEdit';
+
 
 export function AddedTextBox({
   text,
@@ -27,11 +29,22 @@ export function AddedTextBox({
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(text.text);
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
+  const settledRef = useRef(false);
   const selected = selectedId === text.id;
 
   const { style: dragStyle, onPointerDown, onPointerMove, onPointerUp, dragging } = useDragMove(frame, (dx, dy) => {
     updateAddedText(text.id, { x: text.x + dx, y: text.y + dy });
   });
+
+  const startEditing = () => {
+    settledRef.current = false;
+    setValue(text.text);
+    setEditing(true);
+  };
+
+  useEffect(() => {
+    if (takeTextEditRequest(text.id)) setEditing(true);
+  }, [text.id]);
 
   useEffect(() => {
     if (editing) {
@@ -44,8 +57,15 @@ export function AddedTextBox({
   const box = rotatedContentBox(rect, rotation);
 
   const commit = () => {
+    if (settledRef.current) return;
+    settledRef.current = true;
     setEditing(false);
     if (value !== text.text) updateAddedText(text.id, { text: value });
+  };
+  const cancel = () => {
+    settledRef.current = true;
+    setValue(text.text);
+    setEditing(false);
   };
 
   const fontStyle = {
@@ -67,9 +87,19 @@ export function AddedTextBox({
           onChange={(e) => setValue(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setEditing(false);
+            e.stopPropagation();
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              cancel();
+            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              commit();
+            }
           }}
         />
+        <div className="text-layer__edithint" aria-hidden="true">
+          <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or click outside to apply · <kbd>Esc</kbd> cancel
+        </div>
       </div>
     );
   }
@@ -91,8 +121,9 @@ export function AddedTextBox({
         }}
         onDoubleClick={(e) => {
           e.stopPropagation();
-          setEditing(true);
+          startEditing();
         }}
+        title="Double-click to type · drag to move"
       >
         {text.text}
       </div>
@@ -103,7 +134,8 @@ export function AddedTextBox({
             e.stopPropagation();
             removeAddedText(text.id);
           }}
-          title="Delete"
+          title="Delete text box"
+          aria-label="Delete text box"
           type="button"
         >
           ×
