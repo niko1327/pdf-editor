@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { PageThumbnail } from './PageThumbnail';
-import { exportPdfInWorker, downloadPdf, confirmUnsupportedChars } from '../lib/exportClient';
+import { exportPdfInWorker, downloadPdf, reportReplacedChars } from '../lib/exportClient';
 import { mergeFiles } from '../lib/merge';
 import { Icon } from './Icon';
 import './PageThumbnails.css';
@@ -91,16 +91,16 @@ export function PageThumbnails() {
     const selectedSet = new Set(selectedPageIds);
     const subset = pages.filter((p) => selectedSet.has(p.id));
     if (subset.length === 0) return;
-    if (!confirmUnsupportedChars(edits)) return;
     const positions = pages.reduce<number[]>((acc, p, i) => {
       if (selectedSet.has(p.id)) acc.push(i + 1);
       return acc;
     }, []);
     setExportingSelection(true);
     try {
-      const bytes = await exportPdfInWorker({ originalBytes, pages: subset, edits });
+      const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages: subset, edits });
       const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
       downloadPdf(bytes, `${base}-p${formatPageRanges(positions)}.pdf`);
+      reportReplacedChars(replaced);
     } catch (err) {
       window.alert('Could not export the selected pages: ' + (err instanceof Error ? err.message : String(err)));
     } finally {

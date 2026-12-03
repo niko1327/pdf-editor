@@ -1,8 +1,6 @@
-import type { DocumentEdits } from '../types';
-
 /** The 14 standard PDF fonts pdf-lib embeds (Helvetica, Times, Courier) can only encode the
- * WinAnsi character set: Latin-1 plus a few typographic extras. Anything else (Cyrillic, Greek,
- * arrows, emoji, ...) makes pdf-lib throw and would abort the whole export. */
+ * WinAnsi character set: Latin-1 plus a few typographic extras. Text with anything else
+ * (č ć đ, Cyrillic, arrows, ...) is drawn with a bundled Unicode font instead. */
 const WINANSI_EXTRAS = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
 
 export const REPLACEMENT_CHAR = '?';
@@ -15,24 +13,7 @@ export function isWinAnsi(ch: string): boolean {
   return WINANSI_EXTRAS.has(ch);
 }
 
-/** Replaces every character the standard fonts can't draw with `?` so export never fails. */
-export function toWinAnsi(text: string): string {
-  let out = '';
-  for (const ch of text) out += isWinAnsi(ch) ? ch : REPLACEMENT_CHAR;
-  return out;
-}
-
-/** Distinct characters in the user's text that will be replaced on export. */
-export function findUnsupportedChars(edits: DocumentEdits): string[] {
-  const found = new Set<string>();
-  const texts = [
-    ...Object.values(edits.textEdits).map((e) => e.text),
-    ...Object.values(edits.addedTexts).map((t) => t.text),
-  ];
-  for (const text of texts) {
-    for (const ch of text) {
-      if (ch !== '\n' && ch !== '\r' && !isWinAnsi(ch)) found.add(ch);
-    }
-  }
-  return Array.from(found);
+export function isAllWinAnsi(text: string): boolean {
+  for (const ch of text) if (!isWinAnsi(ch)) return false;
+  return true;
 }
