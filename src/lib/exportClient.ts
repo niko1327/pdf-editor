@@ -48,11 +48,11 @@ export function reportReplacedChars(replaced: string[]): void {
 
 /** Exports the whole open document and downloads it. Shared by the Export button and Ctrl+S. */
 export async function saveDocument(): Promise<void> {
-  const { originalBytes, pages, edits, fileName, isSaving, setSaving } = useDocStore.getState();
+  const { originalBytes, pages, edits, sourceFonts, fileName, isSaving, setSaving } = useDocStore.getState();
   if (!originalBytes || isSaving) return;
   setSaving(true);
   try {
-    const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages, edits });
+    const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages, edits, sourceFonts });
     const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
     downloadPdf(bytes, `${base}-edited.pdf`);
     reportReplacedChars(replaced);

@@ -17,7 +17,7 @@ export function CompressModal({ onClose }: { onClose: () => void }) {
   const preset = COMPRESS_PRESETS.find((p) => p.id === presetId)!;
 
   const handleCompress = async () => {
-    const { originalBytes, pages, edits } = useDocStore.getState();
+    const { originalBytes, pages, edits, sourceFonts } = useDocStore.getState();
     if (!originalBytes) return;
     setStatus('working');
     setError(null);
@@ -27,6 +27,7 @@ export function CompressModal({ onClose }: { onClose: () => void }) {
         originalBytes,
         pages,
         edits,
+        sourceFonts,
         preset,
         onProgress: (page, total) => setProgress({ page, total }),
       });

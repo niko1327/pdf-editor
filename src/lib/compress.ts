@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import { buildExportedPdf } from './pdfExport';
 import { loadPdf } from './pdfEngine';
-import type { DocumentEdits, PageMeta } from '../types';
+import type { DocumentEdits, PageMeta, SourceFont } from '../types';
 
 export interface CompressPreset {
   id: 'high' | 'balanced' | 'small';
@@ -21,6 +21,7 @@ export interface CompressInput {
   originalBytes: ArrayBuffer;
   pages: PageMeta[];
   edits: DocumentEdits;
+  sourceFonts?: Record<string, SourceFont>;
   preset: CompressPreset;
   onProgress?: (page: number, total: number) => void;
 }
@@ -29,8 +30,8 @@ export interface CompressInput {
  * This is the most reliable way to shrink image-heavy PDFs (scans, slide decks, photo
  * exports) without a full content-stream image-replacement pipeline, at the cost of making
  * the resulting text non-selectable/non-searchable -- callers should surface that trade-off. */
-export async function compressPdf({ originalBytes, pages, edits, preset, onProgress }: CompressInput): Promise<Uint8Array> {
-  const baked = await buildExportedPdf({ originalBytes, pages, edits });
+export async function compressPdf({ originalBytes, pages, edits, sourceFonts, preset, onProgress }: CompressInput): Promise<Uint8Array> {
+  const baked = await buildExportedPdf({ originalBytes, pages, edits, sourceFonts });
   const doc = await loadPdf(baked.slice().buffer);
   const outDoc = await PDFDocument.create();
 

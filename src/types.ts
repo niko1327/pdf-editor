@@ -36,6 +36,20 @@ export interface TextRun {
   color: RGB;
   /** Font name as stored in the PDF, e.g. "ArialMT" (subset prefix removed). */
   sourceFontName: string;
+  /** pdf.js id of the PDF's own embedded font for this run (used to reuse the exact font). */
+  sourceFontId: string;
+}
+
+/** A font file embedded in the original PDF, reused so edited text uses the identical glyphs. */
+export interface SourceFont {
+  /** pdf.js font id; also the CSS font-family pdf.js registered it under for on-screen drawing. */
+  key: string;
+  cssFamily: string;
+  name: string;
+  /** Font file (as converted by pdf.js: a normal TrueType/OpenType font with a Unicode cmap). */
+  data: Uint8Array;
+  /** Every character this (usually subsetted) font can draw. */
+  chars: string;
 }
 
 export interface Rect {
@@ -57,12 +71,18 @@ export interface TextEdit {
   /** Area painted with `coverColor` to hide the original glyphs. Stays put if the text is moved. */
   cover: Rect;
   fontSize: number;
+  /** Look-alike family; used for characters the original font lacks, or for everything when
+   * `useSourceFont` is off. */
   fontFamily: FontFamily;
   bold: boolean;
   italic: boolean;
   color: RGB;
   coverColor: RGB;
   text: string;
+  /** Key into the store's `sourceFonts`, when the original font could be reused. */
+  sourceFontKey?: string;
+  /** Draw with the PDF's own font (pixel-identical glyphs). */
+  useSourceFont: boolean;
 }
 
 /** A brand-new text box added anywhere on the page. */

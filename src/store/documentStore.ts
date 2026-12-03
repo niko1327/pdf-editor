@@ -11,6 +11,7 @@ import type {
   HistorySnapshot,
   PageMeta,
   RGB,
+  SourceFont,
   TextEdit,
   ToolId,
 } from '../types';
@@ -58,6 +59,9 @@ interface DocumentState {
   isLoading: boolean;
   isDirty: boolean;
   isMerging: boolean;
+  /** Fonts embedded in the original PDF, reused by text edits. Not part of undo history. */
+  sourceFonts: Record<string, SourceFont>;
+  registerSourceFont: (font: SourceFont) => void;
 
   past: HistorySnapshot[];
   future: HistorySnapshot[];
@@ -127,6 +131,11 @@ export const useDocStore = create<DocumentState>()(
     isLoading: false,
     isDirty: false,
     isMerging: false,
+    sourceFonts: {},
+    registerSourceFont: (font) =>
+      set((s) => {
+        if (!s.sourceFonts[font.key]) s.sourceFonts[font.key] = font as never;
+      }),
 
     past: [],
     future: [],
@@ -141,6 +150,7 @@ export const useDocStore = create<DocumentState>()(
         s.fileName = fileName;
         s.originalBytes = bytes;
         s.pages = pages;
+        s.sourceFonts = {};
         s.edits = emptyEdits();
         s.past = [];
         s.future = [];
@@ -157,6 +167,7 @@ export const useDocStore = create<DocumentState>()(
         s.fileName = null;
         s.originalBytes = null;
         s.pages = [];
+        s.sourceFonts = {};
         s.edits = emptyEdits();
         s.past = [];
         s.future = [];

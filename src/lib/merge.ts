@@ -68,12 +68,12 @@ export async function mergeFiles(files: File[]): Promise<void> {
   }
 
   const store = useDocStore.getState();
-  const { originalBytes, pages, edits, fileName } = store;
+  const { originalBytes, pages, edits, sourceFonts, fileName } = store;
   if (!originalBytes) return;
 
   store.setMerging(true);
   try {
-    const bakedBytes = await buildExportedPdf({ originalBytes, pages, edits });
+    const bakedBytes = await buildExportedPdf({ originalBytes, pages, edits, sourceFonts });
     const combined = await PDFDocument.load(bakedBytes);
     for (const file of supported) await appendFile(combined, file);
 

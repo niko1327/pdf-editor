@@ -86,7 +86,7 @@ export function PageThumbnails() {
   };
 
   const handleExportSelection = async () => {
-    const { originalBytes, edits, fileName } = useDocStore.getState();
+    const { originalBytes, edits, sourceFonts, fileName } = useDocStore.getState();
     if (!originalBytes) return;
     const selectedSet = new Set(selectedPageIds);
     const subset = pages.filter((p) => selectedSet.has(p.id));
@@ -97,7 +97,7 @@ export function PageThumbnails() {
     }, []);
     setExportingSelection(true);
     try {
-      const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages: subset, edits });
+      const { bytes, replaced } = await exportPdfInWorker({ originalBytes, pages: subset, edits, sourceFonts });
       const base = (fileName ?? 'document.pdf').replace(/\.pdf$/i, '');
       downloadPdf(bytes, `${base}-p${formatPageRanges(positions)}.pdf`);
       reportReplacedChars(replaced);

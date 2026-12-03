@@ -1,12 +1,13 @@
 import { pdfjsLib } from './pdfjsSetup';
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from 'pdfjs-dist';
-import type { FontFamily, RGB, TextRun } from '../types';
+import type { FontFamily, RGB, SourceFont, TextRun } from '../types';
 import { classifyFontName, cleanFontName } from './fonts';
 
 export type { PDFDocumentProxy, PDFPageProxy };
 
 export async function loadPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
-  const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+  // fontExtraProperties keeps each embedded font's file + character maps, so edits can reuse it.
+  const task = pdfjsLib.getDocument({ data, isEvalSupported: false, fontExtraProperties: true });
   return task.promise;
 }
 
@@ -22,13 +23,22 @@ export async function renderPageToCanvas(
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  const outputScale = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.max(1, Math.floor(viewport.width * outputScale));
-  canvas.height = Math.max(1, Math.floor(viewport.height * outputScale));
-  canvas.style.width = `${Math.floor(viewport.width)}px`;
-  canvas.style.height = `${Math.floor(viewport.height)}px`;
+  // Render at the screen's real pixel density (Windows scaling 125/150/175% + editor zoom often
+  // needs more than 2x; capping it made the browser stretch the image = blur). Only limit by the
+  // browser's maximum canvas area.
+  const dpr = window.devicePixelRatio || 1;
+  const MAX_PIXELS = 16_000_000;
+  const outputScale = Math.min(dpr, Math.sqrt(MAX_PIXELS / (viewport.width * viewport.height)));
+  canvas.width = Math.max(1, Math.round(viewport.width * outputScale));
+  canvas.height = Math.max(1, Math.round(viewport.height * outputScale));
+  // Display size == exactly canvas pixels / dpr, so no resampling.
+  const limited = outputScale < dpr;
+  canvas.style.width = `${limited ? viewport.width : canvas.width / dpr}px`;
+  canvas.style.height = `${limited ? viewport.height : canvas.height / dpr}px`;
 
-  const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+  const sx = canvas.width / viewport.width;
+  const sy = canvas.height / viewport.height;
+  const transform = sx !== 1 || sy !== 1 ? [sx, 0, 0, sy, 0, 0] : undefined;
   const renderTask = page.render({ canvasContext: ctx, viewport, transform });
   await renderTask.promise;
   return viewport;
@@ -66,6 +76,7 @@ interface RunAccumulator {
   bold: boolean;
   italic: boolean;
   sourceFontName: string;
+  sourceFontId: string;
   endX: number;
 }
 
@@ -94,6 +105,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
         italic: current.italic,
         color: { r: 0, g: 0, b: 0 },
         sourceFontName: current.sourceFontName,
+        sourceFontId: current.sourceFontId,
       });
     }
     current = null;
@@ -126,7 +138,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
     const gap = current ? x - current.endX : 0;
     const sameRun =
       current !== null &&
-      current.sourceFontName === sourceFontName &&
+      current.sourceFontId === item.fontName &&
       current.fontFamily === family &&
       current.bold === bold &&
       current.italic === italic &&
@@ -153,6 +165,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
         bold,
         italic,
         sourceFontName,
+        sourceFontId: item.fontName,
         endX: x + item.width,
       };
     }
@@ -245,6 +258,52 @@ function analyzeColors(data: ImageData): { text: RGB; background: RGB } | null {
     return v[Math.floor(v.length / 2)];
   };
   return { text: { r: med('r'), g: med('g'), b: med('b') }, background: bg };
+}
+
+interface PdfJsFontExtra {
+  name?: string;
+  loadedName?: string;
+  data?: Uint8Array | null;
+  isType3Font?: boolean;
+  missingFile?: boolean;
+  cssFontInfo?: { fontFamily: string } | null;
+  toFontChar?: (number | undefined)[];
+  toUnicode?: { _map?: (string | undefined)[]; firstChar?: number; lastChar?: number };
+}
+
+const isPrivateUse = (u: string) => {
+  const c = u.codePointAt(0) ?? 0;
+  return (c >= 0xe000 && c <= 0xf8ff) || c >= 0xf0000;
+};
+
+/** The PDF's own font for a text run, ready to reuse — or null if it can't be (Type3 fonts,
+ * fonts that weren't embedded, not loaded yet). */
+export function getSourceFont(page: PDFPageProxy, fontId: string): SourceFont | null {
+  let f: PdfJsFontExtra;
+  try {
+    if (!page.commonObjs.has(fontId)) return null;
+    f = page.commonObjs.get(fontId) as PdfJsFontExtra;
+  } catch {
+    return null;
+  }
+  if (!f || !f.data || f.isType3Font || f.missingFile || !f.toFontChar) return null;
+  const chars = new Set<string>();
+  const tu = f.toUnicode;
+  f.toFontChar.forEach((fontChar, code) => {
+    if (fontChar === undefined) return;
+    let u: string | undefined;
+    if (tu?._map) u = tu._map[code];
+    else if (tu && typeof tu.firstChar === 'number') u = String.fromCodePoint(code);
+    if (u && [...u].length === 1 && !isPrivateUse(u)) chars.add(u);
+  });
+  if (chars.size === 0) return null;
+  return {
+    key: fontId,
+    cssFamily: f.cssFontInfo?.fontFamily ?? f.loadedName ?? fontId,
+    name: cleanFontName(f.name ?? fontId),
+    data: f.data,
+    chars: Array.from(chars).join(''),
+  };
 }
 
 export function rgbToCss(c: RGB): string {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
-import { sampleRunColors, rgbToCss, type PDFPageProxy } from '../lib/pdfEngine';
-import { coverRectForRun, textBoxFor } from '../lib/textBox';
+import { sampleRunColors, getSourceFont, rgbToCss, type PDFPageProxy } from '../lib/pdfEngine';
+import { coverRectForRun, editSegments, sourceCssFamily, textBoxFor } from '../lib/textBox';
 import { CSS_FONT_STACK } from '../lib/fonts';
 import { useDragMove } from '../hooks/useDragMove';
 import type { PageFrame } from '../lib/pageFrame';
@@ -25,6 +25,8 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
   const tool = useDocStore((s) => s.tool);
   const upsertTextEdit = useDocStore((s) => s.upsertTextEdit);
   const setSelected = useDocStore((s) => s.setSelected);
+  const sourceFonts = useDocStore((s) => s.sourceFonts);
+  const registerSourceFont = useDocStore((s) => s.registerSourceFont);
   const [editingRunId, setEditingRunId] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -54,6 +56,9 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
     if (draftValue === run.str) return;
 
     const cover = coverRectForRun(run);
+    // Reuse the PDF's own font when possible: identical glyphs, spacing and weight.
+    const src = page ? getSourceFont(page, run.sourceFontId) : null;
+    if (src) registerSourceFont(src);
     const colors = page
       ? await sampleRunColors(page, cover)
       : { text: { r: 0, g: 0, b: 0 }, background: { r: 255, g: 255, b: 255 } };
@@ -72,6 +77,8 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
       color: colors.text,
       coverColor: colors.background,
       text: draftValue,
+      sourceFontKey: src?.key,
+      useSourceFont: !!src,
     });
     setSelected(editId);
   };
@@ -98,15 +105,16 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
               x={p.x}
               y={p.y}
               transform={rotation ? `rotate(${rotation} ${p.x} ${p.y})` : undefined}
-              fontFamily={CSS_FONT_STACK[edit.fontFamily]}
-              fontWeight={edit.bold ? 700 : 400}
-              fontStyle={edit.italic ? 'italic' : 'normal'}
               fontSize={edit.fontSize * zoom}
               fill={rgbToCss(edit.color)}
               xmlSpace="preserve"
               style={{ whiteSpace: 'pre', fontKerning: 'normal' }}
             >
-              {edit.text}
+              {editSegments(edit, edit.sourceFontKey ? sourceFonts[edit.sourceFontKey] : undefined).map((seg, i) => (
+                <tspan key={i} fontFamily={seg.css.fontFamily} fontWeight={seg.css.fontWeight} fontStyle={seg.css.fontStyle}>
+                  {seg.text}
+                </tspan>
+              ))}
             </text>
           );
         })}
@@ -118,6 +126,7 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
 
         if (editingRunId === run.id) {
           const base = edit ?? run;
+          const src = edit?.useSourceFont && edit.sourceFontKey ? sourceFonts[edit.sourceFontKey] : undefined;
           const r = frame.toCssRect(base.x, base.y - base.fontSize * 0.3, Math.max(run.width, 40), base.fontSize * 1.4);
           return (
             <div key={run.id} className="text-layer__editbox-anchor" style={r}>
@@ -128,9 +137,9 @@ export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, int
                   minWidth: Math.max(r.width + 24, 160),
                   minHeight: Math.max(r.height, 24),
                   fontSize: base.fontSize * zoom,
-                  fontFamily: CSS_FONT_STACK[base.fontFamily],
-                  fontWeight: base.bold ? 700 : 400,
-                  fontStyle: base.italic ? 'italic' : 'normal',
+                  fontFamily: src ? `${sourceCssFamily(src)}, ${CSS_FONT_STACK[base.fontFamily]}` : CSS_FONT_STACK[base.fontFamily],
+                  fontWeight: !src && base.bold ? 700 : 400,
+                  fontStyle: !src && base.italic ? 'italic' : 'normal',
                 }}
                 value={draftValue}
                 onChange={(e) => setDraftValue(e.target.value)}
@@ -193,11 +202,12 @@ function EditedRunHitbox({
   const selectedId = useDocStore((s) => s.selectedId);
   const setSelected = useDocStore((s) => s.setSelected);
   const updateTextEdit = useDocStore((s) => s.updateTextEdit);
+  const src = useDocStore((s) => (edit.sourceFontKey ? s.sourceFonts[edit.sourceFontKey] : undefined));
   const isSelected = selectedId === edit.id;
   const { style: dragStyle, onPointerDown, onPointerMove, onPointerUp, dragging } = useDragMove(frame, (dx, dy) =>
     updateTextEdit(edit.id, { x: edit.x + dx, y: edit.y + dy }),
   );
-  const box = textBoxFor(edit);
+  const box = textBoxFor(edit, src);
   const r = frame.toCssRect(box.x, box.y, box.width, box.height);
   const wasDragged = useRef(false);
 

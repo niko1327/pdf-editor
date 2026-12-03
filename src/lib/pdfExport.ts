@@ -1,12 +1,14 @@
 import { PDFDocument, rgb, degrees, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import type { DocumentEdits, PageMeta, RGB as RGBType } from '../types';
+import type { DocumentEdits, PageMeta, RGB as RGBType, SourceFont } from '../types';
 import { TextDrawer } from './textDraw';
 
 export interface ExportInput {
   originalBytes: ArrayBuffer;
   pages: PageMeta[];
   edits: DocumentEdits;
+  /** The PDF's own fonts, reused by text edits (store.sourceFonts). */
+  sourceFonts?: Record<string, SourceFont>;
 }
 
 const toColor = (c: RGBType) => rgb(c.r / 255, c.g / 255, c.b / 255);
@@ -23,7 +25,7 @@ function groupBy<T extends { pageId: string }>(items: T[]): Map<string, T[]> {
 
 /** `replaced` (optional) collects characters no available font could draw; they become "?". */
 export async function buildExportedPdf(
-  { originalBytes, pages, edits }: ExportInput,
+  { originalBytes, pages, edits, sourceFonts = {} }: ExportInput,
   replaced: Set<string> = new Set(),
 ): Promise<Uint8Array> {
   const srcDoc = await PDFDocument.load(originalBytes);
@@ -95,6 +97,7 @@ export async function buildExportedPdf(
           bold: edit.bold,
           italic: edit.italic,
           color: toColor(edit.color),
+          source: edit.useSourceFont && edit.sourceFontKey ? sourceFonts[edit.sourceFontKey] : undefined,
         });
       }
     }

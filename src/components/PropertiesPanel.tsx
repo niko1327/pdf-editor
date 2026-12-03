@@ -36,6 +36,7 @@ export function PropertiesPanel() {
   const removeAnnotation = useDocStore((s) => s.removeAnnotation);
   const removeTextEdit = useDocStore((s) => s.removeTextEdit);
   const updateTextEdit = useDocStore((s) => s.updateTextEdit);
+  const sourceFonts = useDocStore((s) => s.sourceFonts);
   const rotatePage = useDocStore((s) => s.rotatePage);
   const deletePage = useDocStore((s) => s.deletePage);
 
@@ -88,6 +89,8 @@ export function PropertiesPanel() {
   if (selectedTextEdit) {
     const e = selectedTextEdit;
     const set = (patch: Partial<TextEdit>) => updateTextEdit(e.id, patch);
+    const src = e.sourceFontKey ? sourceFonts[e.sourceFontKey] : undefined;
+    const usingSource = e.useSourceFont && !!src;
     return (
       <aside className="props">
         <h3>Edited text</h3>
@@ -97,7 +100,15 @@ export function PropertiesPanel() {
         </label>
         <label>
           Font
-          <select value={e.fontFamily} onChange={(ev) => set({ fontFamily: ev.target.value as FontFamily })}>
+          <select
+            value={usingSource ? '__source__' : e.fontFamily}
+            onChange={(ev) =>
+              ev.target.value === '__source__'
+                ? set({ useSourceFont: true })
+                : set({ fontFamily: ev.target.value as FontFamily, useSourceFont: false })
+            }
+          >
+            {src && <option value="__source__">Original: {src.name} (exact match)</option>}
             {FONT_FAMILY_OPTIONS.map((f) => (
               <option key={f.value} value={f.value}>
                 {f.label}
@@ -110,15 +121,18 @@ export function PropertiesPanel() {
           <input type="number" min={1} max={300} step={0.1} value={round2(e.fontSize)} onChange={(ev) => num(ev.target.value, (v) => set({ fontSize: v }))} />
         </label>
         <div className="props__row">
-          <button type="button" title="Bold" className={e.bold ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ bold: !e.bold })}>
+          <button type="button" title="Bold" className={e.bold ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ bold: !e.bold, useSourceFont: false })}>
             B
           </button>
-          <button type="button" title="Italic" className={e.italic ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ italic: !e.italic })}>
+          <button type="button" title="Italic" className={e.italic ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ italic: !e.italic, useSourceFont: false })}>
             I
           </button>
           <input type="color" title="Text color" value={rgbToHex(e.color)} onChange={(ev) => set({ color: hexToRgb(ev.target.value) })} />
           <input type="color" title="Background (covers the original text)" value={rgbToHex(e.coverColor)} onChange={(ev) => set({ coverColor: hexToRgb(ev.target.value) })} />
         </div>
+        {usingSource && (
+          <p className="props__hint">Using the document's own font. Letters it doesn't contain fall back to {FONT_FAMILY_OPTIONS.find((f) => f.value === e.fontFamily)?.label}. B / I switch to that font.</p>
+        )}
         <p className="props__hint">Left swatch: text color · right swatch: background that hides the original.</p>
         <div className="props__row">
           <label>

@@ -1,5 +1,6 @@
 import type { PDFDocument, PDFFont, PDFPage, RGB as PdfRGB } from 'pdf-lib';
-import type { FontFamily } from '../types';
+import type { FontFamily, SourceFont } from '../types';
+import { splitBySourceFont } from './sourceText';
 import { isStandardFamily, standardFontFor } from './fonts';
 import { fontSourcesFor } from './bundledFonts';
 import { isWinAnsi, REPLACEMENT_CHAR } from './winAnsi';
@@ -78,16 +79,38 @@ export class TextDrawer {
     return segs;
   }
 
-  /** Draws one line with its baseline starting at (x, y). Returns the advance width. */
+  /** The PDF's own font, embedded whole (it's already a subset). null if it can't be embedded. */
+  private async sourceFont(src: SourceFont): Promise<LoadedFont | null> {
+    try {
+      return await this.load(`src|${src.key}`, async () => {
+        const font = await this.doc.embedFont(src.data, { subset: false });
+        const chars = new Set(font.getCharacterSet());
+        return { font, has: (ch: string) => chars.has(ch.codePointAt(0)!) };
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Draws one line with its baseline starting at (x, y). With `source`, characters the original
+   * font contains use it (identical glyphs); the rest use the look-alike family. */
   async drawLine(
     page: PDFPage,
     text: string,
-    opts: { x: number; y: number; size: number; family: FontFamily; bold: boolean; italic: boolean; color: PdfRGB },
+    opts: { x: number; y: number; size: number; family: FontFamily; bold: boolean; italic: boolean; color: PdfRGB; source?: SourceFont },
   ): Promise<number> {
     let cursor = opts.x;
-    for (const seg of await this.segments(text, opts.family, opts.bold, opts.italic)) {
-      page.drawText(seg.text, { x: cursor, y: opts.y, size: opts.size, font: seg.font, color: opts.color });
-      cursor += seg.font.widthOfTextAtSize(seg.text, opts.size);
+    const draw = (t: string, font: PDFFont) => {
+      page.drawText(t, { x: cursor, y: opts.y, size: opts.size, font, color: opts.color });
+      cursor += font.widthOfTextAtSize(t, opts.size);
+    };
+    const src = opts.source ? await this.sourceFont(opts.source) : null;
+    for (const part of splitBySourceFont(text, src ? opts.source!.chars : null)) {
+      if (part.source && src && [...part.text].every((ch) => src.has(ch))) {
+        draw(part.text, src.font);
+        continue;
+      }
+      for (const seg of await this.segments(part.text, opts.family, opts.bold, opts.italic)) draw(seg.text, seg.font);
     }
     return cursor - opts.x;
   }
