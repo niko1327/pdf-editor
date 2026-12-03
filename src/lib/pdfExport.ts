@@ -2,6 +2,7 @@ import { PDFDocument, rgb, degrees, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { DocumentEdits, PageMeta, RGB as RGBType, SourceFont } from '../types';
 import { TextDrawer } from './textDraw';
+import { removeTextInRects } from './removeText';
 
 export interface ExportInput {
   originalBytes: ArrayBuffer;
@@ -50,6 +51,17 @@ export async function buildExportedPdf(
       page = outDoc.addPage([meta.width, meta.height]);
     }
     page.setRotation(degrees(meta.rotation));
+
+    // Really delete the original glyphs of edited lines (the cover drawn below still hides
+    // anything that couldn't be removed, e.g. text inside a form XObject).
+    if (meta.sourceIndex >= 0) {
+      const covers = (textEditsByPage.get(meta.id) ?? []).map((e) => e.cover);
+      try {
+        removeTextInRects(outDoc, page, covers);
+      } catch (err) {
+        console.warn('Could not remove original text; it stays covered.', err);
+      }
+    }
 
     const annotations = annotationsByPage.get(meta.id) ?? [];
     for (const a of annotations) {
