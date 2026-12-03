@@ -51,3 +51,33 @@
 .text-layer__editbox:focus {
   outline: none;
 }
+
+.text-layer__cover {
+  position: absolute;
+  pointer-events: none;
+}
+
+.text-layer__svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.text-layer__hit {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 2px;
+  touch-action: none;
+}
+
+.text-layer__hit:hover {
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
+}
+
+.text-layer__hit--selected,
+.text-layer__hit--selected:hover {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}

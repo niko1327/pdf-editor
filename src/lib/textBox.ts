@@ -1,16 +1,16 @@
 import { CSS_FONT_STACK } from './fonts';
-import type { FontFamily } from '../types';
+import type { FontFamily, Rect, TextEdit, TextRun } from '../types';
 
-/** Shared geometry so the on-screen cover box and the exported cover rectangle line up exactly. */
-export function coverRectFor(y: number, height: number): { y: number; height: number } {
-  const pad = height * 0.3;
-  return { y: y - pad * 0.6, height: height + pad };
+/** Area that hides an original line: from just below the descenders to just above the
+ * ascenders, so the line above/below isn't clipped. PDF user space. */
+export function coverRectForRun(run: Pick<TextRun, 'x' | 'y' | 'width' | 'fontSize'>): Rect {
+  const fs = run.fontSize;
+  return { x: run.x - 0.5, y: run.y - fs * 0.23, width: run.width + 1, height: fs * 1.16 };
 }
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 
-/** Measures replacement text at the same size pdf-lib will draw it, so a longer replacement
- * gets a cover box wide enough to actually hide the original glyphs underneath it. */
+/** Advance width of text as the browser draws it with the same font file the export uses. */
 export function estimateTextWidth(text: string, fontFamily: FontFamily, fontSize: number, bold: boolean, italic: boolean): number {
   if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
   if (!measureCtx) return text.length * fontSize * 0.55;
@@ -18,4 +18,10 @@ export function estimateTextWidth(text: string, fontFamily: FontFamily, fontSize
   const style = italic ? 'italic' : 'normal';
   measureCtx.font = `${style} ${weight} ${fontSize}px ${CSS_FONT_STACK[fontFamily]}`;
   return measureCtx.measureText(text).width;
+}
+
+/** Bounding box of an edit's replacement text (PDF space), for selecting and dragging it. */
+export function textBoxFor(edit: TextEdit): Rect {
+  const w = Math.max(estimateTextWidth(edit.text, edit.fontFamily, edit.fontSize, edit.bold, edit.italic), edit.fontSize);
+  return { x: edit.x, y: edit.y - edit.fontSize * 0.23, width: w, height: edit.fontSize * 1.16 };
 }

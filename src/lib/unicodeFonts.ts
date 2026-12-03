@@ -15,7 +15,9 @@ import monoBold from 'dejavu-fonts-ttf/ttf/DejaVuSansMono-Bold.ttf?url';
 import monoOblique from 'dejavu-fonts-ttf/ttf/DejaVuSansMono-Oblique.ttf?url';
 import monoBoldOblique from 'dejavu-fonts-ttf/ttf/DejaVuSansMono-BoldOblique.ttf?url';
 
-const URLS: Record<FontFamily, [regular: string, bold: string, italic: string, boldItalic: string]> = {
+type DejaVuFamily = Extract<FontFamily, 'Helvetica' | 'TimesRoman' | 'Courier'>;
+
+const URLS: Record<DejaVuFamily, [regular: string, bold: string, italic: string, boldItalic: string]> = {
   Helvetica: [sans, sansBold, sansOblique, sansBoldOblique],
   TimesRoman: [serif, serifBold, serifItalic, serifBoldItalic],
   Courier: [mono, monoBold, monoOblique, monoBoldOblique],
@@ -24,7 +26,7 @@ const URLS: Record<FontFamily, [regular: string, bold: string, italic: string, b
 const cache = new Map<string, Promise<ArrayBuffer>>();
 
 /** Fetches (once) the Unicode font matching a standard family/style. */
-export function loadUnicodeFont(family: FontFamily, bold: boolean, italic: boolean): Promise<ArrayBuffer> {
+export function loadUnicodeFont(family: DejaVuFamily, bold: boolean, italic: boolean): Promise<ArrayBuffer> {
   const url = URLS[family][(bold ? 1 : 0) + (italic ? 2 : 0)];
   let p = cache.get(url);
   if (!p) {

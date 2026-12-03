@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
 import { usePdfDocument } from '../lib/PdfDocContext';
-import { renderPageToCanvas, extractTextRuns } from '../lib/pdfEngine';
+import { renderPageToCanvas, extractTextRuns, type PDFPageProxy } from '../lib/pdfEngine';
 import { useInView } from '../hooks/useInView';
 import { makePageFrame } from '../lib/pageFrame';
 import { TextLayer } from './TextLayer';
@@ -18,6 +18,7 @@ export function PageCanvas({ meta, index }: { meta: PageMeta; index: number }) {
 
   const [textRuns, setTextRuns] = useState<TextRun[]>([]);
   const [rendered, setRendered] = useState(false);
+  const [pdfPage, setPdfPage] = useState<PDFPageProxy | null>(null);
 
   const frame = makePageFrame(meta.width, meta.height, meta.rotation, zoom);
 
@@ -34,6 +35,7 @@ export function PageCanvas({ meta, index }: { meta: PageMeta; index: number }) {
       await renderPageToCanvas(page, canvasRef.current, zoom, meta.rotation);
       if (cancelled) return;
       setRendered(true);
+      setPdfPage(page);
       const runs = await extractTextRuns(page, index, meta.id);
       if (!cancelled) setTextRuns(runs);
     })();
@@ -56,7 +58,7 @@ export function PageCanvas({ meta, index }: { meta: PageMeta; index: number }) {
         inView && <canvas ref={canvasRef} className="page-canvas__canvas" />
       )}
       {rendered && (
-        <TextLayer pageMeta={meta} frame={frame} rotation={meta.rotation} textRuns={textRuns} canvas={canvasRef.current} zoom={zoom} interactive={tool === 'editText'} />
+        <TextLayer pageMeta={meta} frame={frame} rotation={meta.rotation} textRuns={textRuns} page={pdfPage} zoom={zoom} interactive={tool === 'editText'} />
       )}
       <ObjectsLayer pageMeta={meta} frame={frame} rotation={meta.rotation} zoom={zoom} />
       <div className="page-canvas__number mono">{index + 1}</div>

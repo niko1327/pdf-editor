@@ -1,12 +1,19 @@
 import { useDocStore } from '../store/documentStore';
 import { FONT_FAMILY_OPTIONS } from '../lib/fonts';
-import type { FontFamily, RGB } from '../types';
+import type { FontFamily, RGB, TextEdit } from '../types';
 import './PropertiesPanel.css';
 
 function rgbToHex(c: RGB): string {
   const h = (n: number) => n.toString(16).padStart(2, '0');
   return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
 }
+const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Ignores half-typed values like "" or "-" so the field doesn't snap back while typing. */
+function num(raw: string, apply: (v: number) => void) {
+  const v = parseFloat(raw);
+  if (Number.isFinite(v)) apply(v);
+}
+
 function hexToRgb(hex: string): RGB {
   const n = parseInt(hex.slice(1), 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
@@ -28,13 +35,14 @@ export function PropertiesPanel() {
   const updateAnnotation = useDocStore((s) => s.updateAnnotation);
   const removeAnnotation = useDocStore((s) => s.removeAnnotation);
   const removeTextEdit = useDocStore((s) => s.removeTextEdit);
+  const updateTextEdit = useDocStore((s) => s.updateTextEdit);
   const rotatePage = useDocStore((s) => s.rotatePage);
   const deletePage = useDocStore((s) => s.deletePage);
 
   const selectedText = selectedId ? edits.addedTexts[selectedId] : undefined;
   const selectedImage = selectedId ? edits.addedImages[selectedId] : undefined;
   const selectedAnnotation = selectedId ? edits.annotations[selectedId] : undefined;
-  const selectedTextEdit = selectedId ? Object.values(edits.textEdits).find((e) => e.id === selectedId) : undefined;
+  const selectedTextEdit = selectedId ? edits.textEdits[selectedId] : undefined;
   const activePageIndex = pages.findIndex((p) => p.id === activePageId);
 
   if (selectedText) {
@@ -78,11 +86,52 @@ export function PropertiesPanel() {
   }
 
   if (selectedTextEdit) {
+    const e = selectedTextEdit;
+    const set = (patch: Partial<TextEdit>) => updateTextEdit(e.id, patch);
     return (
       <aside className="props">
         <h3>Edited text</h3>
-        <p className="props__hint">This replaces the original line on the page.</p>
-        <button className="props__delete" onClick={() => removeTextEdit(selectedTextEdit.id)}>
+        <label>
+          Text
+          <input type="text" value={e.text} onChange={(ev) => set({ text: ev.target.value })} />
+        </label>
+        <label>
+          Font
+          <select value={e.fontFamily} onChange={(ev) => set({ fontFamily: ev.target.value as FontFamily })}>
+            {FONT_FAMILY_OPTIONS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Size (pt)
+          <input type="number" min={1} max={300} step={0.1} value={round2(e.fontSize)} onChange={(ev) => num(ev.target.value, (v) => set({ fontSize: v }))} />
+        </label>
+        <div className="props__row">
+          <button type="button" title="Bold" className={e.bold ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ bold: !e.bold })}>
+            B
+          </button>
+          <button type="button" title="Italic" className={e.italic ? 'props__toggle props__toggle--on' : 'props__toggle'} onClick={() => set({ italic: !e.italic })}>
+            I
+          </button>
+          <input type="color" title="Text color" value={rgbToHex(e.color)} onChange={(ev) => set({ color: hexToRgb(ev.target.value) })} />
+          <input type="color" title="Background (covers the original text)" value={rgbToHex(e.coverColor)} onChange={(ev) => set({ coverColor: hexToRgb(ev.target.value) })} />
+        </div>
+        <p className="props__hint">Left swatch: text color · right swatch: background that hides the original.</p>
+        <div className="props__row">
+          <label>
+            X (pt)
+            <input type="number" step={0.1} value={round2(e.x)} onChange={(ev) => num(ev.target.value, (v) => set({ x: v }))} />
+          </label>
+          <label>
+            Y (pt)
+            <input type="number" step={0.1} value={round2(e.y)} onChange={(ev) => num(ev.target.value, (v) => set({ y: v }))} />
+          </label>
+        </div>
+        <p className="props__hint">Drag the text, or use arrow keys to nudge 0.5 pt (Shift: 5 pt). Double-click to retype.</p>
+        <button className="props__delete" onClick={() => removeTextEdit(e.id)}>
           Revert to original
         </button>
       </aside>

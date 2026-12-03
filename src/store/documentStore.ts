@@ -84,6 +84,7 @@ interface DocumentState {
 
   upsertTextEdit: (edit: TextEdit) => void;
   removeTextEdit: (id: string) => void;
+  updateTextEdit: (id: string, patch: Partial<TextEdit>) => void;
   addText: (text: AddedText) => void;
   updateAddedText: (id: string, patch: Partial<AddedText>) => void;
   removeAddedText: (id: string) => void;
@@ -130,7 +131,7 @@ export const useDocStore = create<DocumentState>()(
     past: [],
     future: [],
 
-    draftText: { fontFamily: 'Helvetica', fontSize: 12, bold: false, italic: false, color: { r: 17, g: 17, b: 17 } },
+    draftText: { fontFamily: 'Arial', fontSize: 12, bold: false, italic: false, color: { r: 17, g: 17, b: 17 } },
     draftAnnotation: { kind: 'highlight', color: { r: 250, g: 204, b: 21 }, opacity: 0.4, strokeWidth: 2 },
     setDraftText: (patch) => set((s) => { Object.assign(s.draftText, patch); }),
     setDraftAnnotation: (patch) => set((s) => { Object.assign(s.draftAnnotation, patch); }),
@@ -236,6 +237,11 @@ export const useDocStore = create<DocumentState>()(
 
     upsertTextEdit: (edit) => get().commit((d) => { d.edits.textEdits[edit.id] = edit; }),
     removeTextEdit: (id) => get().commit((d) => { delete d.edits.textEdits[id]; }),
+    updateTextEdit: (id, patch) =>
+      get().commit((d) => {
+        const existing = d.edits.textEdits[id];
+        if (existing) Object.assign(existing, patch);
+      }),
 
     addText: (text) => get().commit((d) => { d.edits.addedTexts[text.id] = text; }),
     updateAddedText: (id, patch) =>

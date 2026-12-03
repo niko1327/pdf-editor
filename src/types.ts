@@ -1,6 +1,16 @@
 export type ToolId = 'select' | 'editText' | 'addText' | 'addImage' | 'annotate';
 
-export type FontFamily = 'Helvetica' | 'TimesRoman' | 'Courier';
+/** Standard PDF fonts (Helvetica/TimesRoman/Courier) plus bundled metric-compatible look-alikes
+ * of the fonts most real documents use, so replacement text matches the original exactly. */
+export type FontFamily =
+  | 'Arial'
+  | 'TimesNewRoman'
+  | 'CourierNew'
+  | 'Calibri'
+  | 'Cambria'
+  | 'Helvetica'
+  | 'TimesRoman'
+  | 'Courier';
 
 export interface RGB {
   r: number;
@@ -14,7 +24,7 @@ export interface TextRun {
   pageIndex: number;
   pageId: string;
   str: string;
-  /** Bounding box in PDF user-space units (origin bottom-left). */
+  /** Baseline start (x, y) and advance width, in PDF user-space units (origin bottom-left). */
   x: number;
   y: number;
   width: number;
@@ -24,6 +34,15 @@ export interface TextRun {
   bold: boolean;
   italic: boolean;
   color: RGB;
+  /** Font name as stored in the PDF, e.g. "ArialMT" (subset prefix removed). */
+  sourceFontName: string;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** An edit applied to an existing text run: covers the original glyphs and draws replacement text. */
@@ -32,10 +51,11 @@ export interface TextEdit {
   /** Stable PageMeta.id this edit belongs to (survives reordering). */
   pageId: string;
   runId: string;
+  /** Baseline start of the replacement text, PDF user space. Starts at the original's baseline. */
   x: number;
   y: number;
-  width: number;
-  height: number;
+  /** Area painted with `coverColor` to hide the original glyphs. Stays put if the text is moved. */
+  cover: Rect;
   fontSize: number;
   fontFamily: FontFamily;
   bold: boolean;

@@ -1,6 +1,7 @@
 import { pdfjsLib } from './pdfjsSetup';
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from 'pdfjs-dist';
 import type { FontFamily, RGB, TextRun } from '../types';
+import { classifyFontName, cleanFontName } from './fonts';
 
 export type { PDFDocumentProxy, PDFPageProxy };
 
@@ -33,14 +34,25 @@ export async function renderPageToCanvas(
   return viewport;
 }
 
-function classifyFont(fontFamily: string): { family: FontFamily; bold: boolean; italic: boolean } {
-  const f = (fontFamily || '').toLowerCase();
-  const bold = /bold|black|heavy/.test(f);
-  const italic = /italic|oblique/.test(f);
-  let family: FontFamily = 'Helvetica';
-  if (/courier|mono|consolas/.test(f)) family = 'Courier';
-  else if (/times|georgia|garamond|cambria|minion|palatino/.test(f) || (/serif/.test(f) && !/sans/.test(f))) family = 'TimesRoman';
-  return { family, bold, italic };
+interface PdfJsFontInfo {
+  name?: string;
+  bold?: boolean;
+  black?: boolean;
+  italic?: boolean;
+}
+
+/** Real font name + style for a pdf.js font id. Fonts are in `commonObjs` once the page has been
+ * rendered (PageCanvas renders before extracting text); fall back to the generic CSS family. */
+function fontInfoFor(page: PDFPageProxy, fontId: string, cssFamily: string) {
+  let info: PdfJsFontInfo = {};
+  try {
+    if (page.commonObjs.has(fontId)) info = page.commonObjs.get(fontId) as PdfJsFontInfo;
+  } catch {
+    /* not loaded */
+  }
+  const name = cleanFontName(info.name ?? '');
+  const { family, bold, italic } = classifyFontName(name || cssFamily, { ...info, cssFamily });
+  return { name, family, bold, italic };
 }
 
 interface RunAccumulator {
@@ -53,6 +65,7 @@ interface RunAccumulator {
   fontFamily: FontFamily;
   bold: boolean;
   italic: boolean;
+  sourceFontName: string;
   endX: number;
 }
 
@@ -80,6 +93,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
         bold: current.bold,
         italic: current.italic,
         color: { r: 0, g: 0, b: 0 },
+        sourceFontName: current.sourceFontName,
       });
     }
     current = null;
@@ -101,7 +115,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
     }
 
     const style = styles[item.fontName];
-    const { family, bold, italic } = classifyFont(style?.fontFamily ?? '');
+    const { name: sourceFontName, family, bold, italic } = fontInfoFor(page, item.fontName, style?.fontFamily ?? '');
     const fontSize =
       Math.hypot(item.transform[2], item.transform[3]) ||
       Math.hypot(item.transform[0], item.transform[1]) ||
@@ -112,6 +126,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
     const gap = current ? x - current.endX : 0;
     const sameRun =
       current !== null &&
+      current.sourceFontName === sourceFontName &&
       current.fontFamily === family &&
       current.bold === bold &&
       current.italic === italic &&
@@ -137,6 +152,7 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
         fontFamily: family,
         bold,
         italic,
+        sourceFontName,
         endX: x + item.width,
       };
     }
@@ -146,66 +162,89 @@ export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pag
   return runs;
 }
 
-/** Best-effort text color guess by sampling rendered pixels under a CSS-space rectangle
- * (as produced by `PageFrame.toCssRect`). */
-export function sampleRunColor(
-  canvas: HTMLCanvasElement,
-  cssRect: { left: number; top: number; width: number; height: number },
-): RGB {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return { r: 0, g: 0, b: 0 };
-
-  const vx1 = cssRect.left;
-  const vy1 = cssRect.top;
-  const vx2 = cssRect.left + cssRect.width;
-  const vy2 = cssRect.top + cssRect.height;
-  const cssWidth = parseFloat(canvas.style.width || `${canvas.width}`) || canvas.width;
-  const outputScale = canvas.width / cssWidth;
-
-  const left = Math.max(0, Math.floor(Math.min(vx1, vx2) * outputScale));
-  const top = Math.max(0, Math.floor(Math.min(vy1, vy2) * outputScale));
-  const right = Math.min(canvas.width, Math.ceil(Math.max(vx1, vx2) * outputScale));
-  const bottom = Math.min(canvas.height, Math.ceil(Math.max(vy1, vy2) * outputScale));
-  const w = right - left;
-  const h = bottom - top;
-  if (w <= 0 || h <= 0) return { r: 0, g: 0, b: 0 };
-
-  let data: ImageData;
+/** Text + background color of a line, read from a high-resolution render of just that area.
+ * At screen zoom a 10-14pt glyph stem is 1-2px wide, so no pixel shows the true ink color
+ * (black comes out gray or tinted); at ~120px per em the stems are solid. */
+export async function sampleRunColors(
+  page: PDFPageProxy,
+  rect: { x: number; y: number; width: number; height: number },
+): Promise<{ text: RGB; background: RGB }> {
+  const fallback = { text: { r: 0, g: 0, b: 0 }, background: { r: 255, g: 255, b: 255 } };
   try {
-    data = ctx.getImageData(left, top, w, h);
+    const scale = Math.min(16, Math.max(2, 140 / Math.max(rect.height, 1)));
+    const base = page.getViewport({ scale, rotation: 0 });
+    const [x1, y1, x2, y2] = base.convertToViewportRectangle([rect.x, rect.y, rect.x + rect.width, rect.y + rect.height]);
+    const left = Math.floor(Math.min(x1, x2));
+    const top = Math.floor(Math.min(y1, y2));
+    const w = Math.max(1, Math.min(4000, Math.ceil(Math.abs(x2 - x1))));
+    const h = Math.max(1, Math.min(4000, Math.ceil(Math.abs(y2 - y1))));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    if (!ctx) return fallback;
+    const viewport = page.getViewport({ scale, rotation: 0, offsetX: -left, offsetY: -top });
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return analyzeColors(ctx.getImageData(0, 0, w, h)) ?? fallback;
   } catch {
-    return { r: 0, g: 0, b: 0 };
+    return fallback;
   }
+}
 
-  // Background = the brightest corner-ish colour; text = the pixels that differ from it MOST.
-  // Averaging every non-background pixel (the old approach) pulled in the soft anti-aliased
-  // edges of each glyph, so solid black text came back as a washed-out gray.
-  const px = (x: number, y: number) => {
+/** Background = most common border color; text = median of the pixels farthest from it. */
+function analyzeColors(data: ImageData): { text: RGB; background: RGB } | null {
+  const { width: w, height: h } = data;
+  if (w < 2 || h < 2) return null;
+  const px = (x: number, y: number): RGB => {
     const i = (y * w + x) * 4;
     return { r: data.data[i], g: data.data[i + 1], b: data.data[i + 2] };
   };
-  const corners = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
-  const bg = corners.reduce((a, c) => (c.r + c.g + c.b > a.r + a.g + a.b ? c : a));
-  const dist = (c: RGB) => Math.abs(c.r - bg.r) + Math.abs(c.g - bg.g) + Math.abs(c.b - bg.b);
-
-  const ink: { c: RGB; d: number }[] = [];
-  const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 6000)));
-  for (let py = 0; py < h; py += stride) {
-    for (let px2 = 0; px2 < w; px2 += stride) {
-      const c = px(px2, py);
-      const d = dist(c);
-      if (d > 90) ink.push({ c, d });
+  const counts = new Map<number, { c: RGB; n: number }>();
+  const addBorder = (x: number, y: number) => {
+    const c = px(x, y);
+    const key = ((c.r >> 2) << 12) | ((c.g >> 2) << 6) | (c.b >> 2);
+    const e = counts.get(key);
+    if (e) e.n++;
+    else counts.set(key, { c, n: 1 });
+  };
+  for (let x = 0; x < w; x++) {
+    addBorder(x, 0);
+    addBorder(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    addBorder(0, y);
+    addBorder(w - 1, y);
+  }
+  let bg: RGB = { r: 255, g: 255, b: 255 };
+  let best = 0;
+  for (const { c, n } of counts.values()) {
+    if (n > best) {
+      best = n;
+      bg = c;
     }
   }
-  if (ink.length === 0) return { r: 0, g: 0, b: 0 };
-  ink.sort((a, b) => b.d - a.d);
-  const core = ink.slice(0, Math.max(1, Math.ceil(ink.length * 0.3)));
-  const sum = core.reduce((a, { c }) => ({ r: a.r + c.r, g: a.g + c.g, b: a.b + c.b }), { r: 0, g: 0, b: 0 });
-  return {
-    r: Math.round(sum.r / core.length),
-    g: Math.round(sum.g / core.length),
-    b: Math.round(sum.b / core.length),
+  const dist = (c: RGB) => Math.abs(c.r - bg.r) + Math.abs(c.g - bg.g) + Math.abs(c.b - bg.b);
+  const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 40000)));
+  const ink: { c: RGB; d: number }[] = [];
+  let maxD = 0;
+  for (let y = 0; y < h; y += stride) {
+    for (let x = 0; x < w; x += stride) {
+      const c = px(x, y);
+      const d = dist(c);
+      if (d > 60) {
+        ink.push({ c, d });
+        if (d > maxD) maxD = d;
+      }
+    }
+  }
+  // Solid stem pixels: within 15% of the strongest contrast. Median per channel.
+  const core = ink.filter((p) => p.d >= maxD * 0.85).map((p) => p.c);
+  if (core.length === 0) return { text: { r: 0, g: 0, b: 0 }, background: bg };
+  const med = (k: keyof RGB) => {
+    const v = core.map((c) => c[k]).sort((a, b) => a - b);
+    return v[Math.floor(v.length / 2)];
   };
+  return { text: { r: med('r'), g: med('g'), b: med('b') }, background: bg };
 }
 
 export function rgbToCss(c: RGB): string {
