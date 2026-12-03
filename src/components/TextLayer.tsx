@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
+import { useShallow } from 'zustand/react/shallow';
 import { sampleRunColors, getSourceFont, rgbToCss, type PDFPageProxy } from '../lib/pdfEngine';
 import { coverRectForRun, editSegments, sourceCssFamily, textBoxFor } from '../lib/textBox';
 import { CSS_FONT_STACK } from '../lib/fonts';
@@ -21,7 +22,14 @@ interface Props {
 const editIdFor = (pageId: string, runId: string) => `${pageId}:${runId}`;
 
 export function TextLayer({ pageMeta, frame, rotation, textRuns, page, zoom, interactive }: Props) {
-  const edits = useDocStore((s) => s.edits.textEdits);
+  // Only this page's edits: editing one page must not re-render every other page.
+  const edits = useDocStore(
+    useShallow((s) => {
+      const out: Record<string, TextEdit> = {};
+      for (const [k, e] of Object.entries(s.edits.textEdits)) if (e.pageId === pageMeta.id) out[k] = e;
+      return out;
+    }),
+  );
   const tool = useDocStore((s) => s.tool);
   const upsertTextEdit = useDocStore((s) => s.upsertTextEdit);
   const setSelected = useDocStore((s) => s.setSelected);

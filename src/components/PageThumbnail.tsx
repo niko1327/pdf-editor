@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { usePdfDocument } from '../lib/PdfDocContext';
-import { renderPageToCanvas } from '../lib/pdfEngine';
+import { paintPage } from '../lib/pdfEngine';
 import { useInView } from '../hooks/useInView';
 import type { PageMeta } from '../types';
 import { Icon } from './Icon';
@@ -47,6 +47,9 @@ export function PageThumbnail({
   const { ref, inView } = useInView<HTMLDivElement>('600px 0px');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfDoc = usePdfDocument();
+  // Only sets queue priority; kept in a ref so reordering pages doesn't repaint thumbnails.
+  const indexRef = useRef(index);
+  indexRef.current = index;
 
   const rotatedWH =
     meta.rotation === 90 || meta.rotation === 270
@@ -59,13 +62,15 @@ export function PageThumbnail({
     if (meta.sourceIndex < 0 || !pdfDoc) return;
     if (meta.sourceIndex + 1 > pdfDoc.numPages) return;
     let cancelled = false;
-    (async () => {
-      const page = await pdfDoc.getPage(meta.sourceIndex + 1);
+    let job: { cancel: () => void } | null = null;
+    pdfDoc.getPage(meta.sourceIndex + 1).then((page) => {
       if (cancelled || !canvasRef.current) return;
-      await renderPageToCanvas(page, canvasRef.current, scale, meta.rotation);
-    })();
+      // Thumbnails wait behind the main pages and never need more than 2x sharpness.
+      job = paintPage(page, canvasRef.current, scale, meta.rotation, 1e6 + indexRef.current, 2);
+    });
     return () => {
       cancelled = true;
+      job?.cancel();
     };
   }, [inView, pdfDoc, meta.sourceIndex, meta.rotation, scale]);
 

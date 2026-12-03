@@ -38,13 +38,14 @@ export function PageThumbnails() {
   const insertBlankPage = useDocStore((s) => s.insertBlankPage);
   const reorderPages = useDocStore((s) => s.reorderPages);
   const isMerging = useDocStore((s) => s.isMerging);
-  const edits = useDocStore((s) => s.edits);
-  const editedPages = new Set<string>([
-    ...Object.values(edits.textEdits).map((x) => x.pageId),
-    ...Object.values(edits.addedTexts).map((x) => x.pageId),
-    ...Object.values(edits.addedImages).map((x) => x.pageId),
-    ...Object.values(edits.annotations).map((x) => x.pageId),
-  ]);
+  // A string key, so the list only re-renders when the SET of edited pages changes, not on every nudge.
+  const editedKey = useDocStore((s) => {
+    const ids = new Set<string>();
+    for (const group of [s.edits.textEdits, s.edits.addedTexts, s.edits.addedImages, s.edits.annotations])
+      for (const x of Object.values(group)) ids.add(x.pageId);
+    return [...ids].sort().join('|');
+  });
+  const editedPages = new Set(editedKey.split('|'));
 
   const selectedPageIds = useDocStore((s) => s.selectedPageIds);
   const togglePageSelection = useDocStore((s) => s.togglePageSelection);

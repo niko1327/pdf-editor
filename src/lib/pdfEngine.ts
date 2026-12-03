@@ -1,5 +1,6 @@
 import { pdfjsLib } from './pdfjsSetup';
-import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import { MAX_PAGE_PIXELS, scheduleRender } from './renderQueue';
 import type { FontFamily, RGB, SourceFont, TextRun } from '../types';
 import { classifyFontName, cleanFontName } from './fonts';
 
@@ -11,37 +12,61 @@ export async function loadPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
   return task.promise;
 }
 
-/** Renders one page onto a canvas at the given zoom scale and ABSOLUTE display rotation
- * (the current PageMeta.rotation, not relative to the PDF's own /Rotate). Returns the viewport used. */
-export async function renderPageToCanvas(
+/** Paints one page into `target` at the given zoom and ABSOLUTE display rotation (the current
+ * PageMeta.rotation, not relative to the PDF's own /Rotate), through the shared render queue.
+ *
+ * The page is rasterized offscreen and copied onto `target` in one step, so the old picture
+ * stays visible until the new one is ready: no white flash while zooming. `maxScale` caps the
+ * device pixel ratio (thumbnails don't need retina sharpness). */
+export function paintPage(
   page: PDFPageProxy,
-  canvas: HTMLCanvasElement,
+  target: HTMLCanvasElement,
   scale: number,
-  rotation: 0 | 90 | 180 | 270 = 0,
-): Promise<PageViewport> {
-  const viewport = page.getViewport({ scale, rotation });
-  const ctx = canvas.getContext('2d', { alpha: false });
-  if (!ctx) throw new Error('Canvas 2D context unavailable');
+  rotation: 0 | 90 | 180 | 270,
+  priority: number,
+  maxScale = Infinity,
+): { done: Promise<boolean>; cancel: () => void } {
+  return scheduleRender({
+    page,
+    priority,
+    paint: async (track, isCancelled) => {
+      const viewport = page.getViewport({ scale, rotation });
+      // Render at the screen's real pixel density (Windows scaling 125/150/175% + editor zoom often
+      // needs more than 2x; capping it made the browser stretch the image = blur), limited by a
+      // per-device pixel budget so slow machines don't paint huge bitmaps.
+      const dpr = Math.min(window.devicePixelRatio || 1, maxScale);
+      const outputScale = Math.min(dpr, Math.sqrt(MAX_PAGE_PIXELS / (viewport.width * viewport.height)));
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.round(viewport.width * outputScale));
+      off.height = Math.max(1, Math.round(viewport.height * outputScale));
+      const offCtx = off.getContext('2d', { alpha: false });
+      if (!offCtx) throw new Error('Canvas 2D context unavailable');
+      const sx = off.width / viewport.width;
+      const sy = off.height / viewport.height;
+      const task = page.render({
+        canvasContext: offCtx,
+        viewport,
+        transform: sx !== 1 || sy !== 1 ? [sx, 0, 0, sy, 0, 0] : undefined,
+      });
+      track(task);
+      await task.promise;
+      if (isCancelled()) {
+        off.width = off.height = 0;
+        return;
+      }
 
-  // Render at the screen's real pixel density (Windows scaling 125/150/175% + editor zoom often
-  // needs more than 2x; capping it made the browser stretch the image = blur). Only limit by the
-  // browser's maximum canvas area.
-  const dpr = window.devicePixelRatio || 1;
-  const MAX_PIXELS = 16_000_000;
-  const outputScale = Math.min(dpr, Math.sqrt(MAX_PIXELS / (viewport.width * viewport.height)));
-  canvas.width = Math.max(1, Math.round(viewport.width * outputScale));
-  canvas.height = Math.max(1, Math.round(viewport.height * outputScale));
-  // Display size == exactly canvas pixels / dpr, so no resampling.
-  const limited = outputScale < dpr;
-  canvas.style.width = `${limited ? viewport.width : canvas.width / dpr}px`;
-  canvas.style.height = `${limited ? viewport.height : canvas.height / dpr}px`;
-
-  const sx = canvas.width / viewport.width;
-  const sy = canvas.height / viewport.height;
-  const transform = sx !== 1 || sy !== 1 ? [sx, 0, 0, sy, 0, 0] : undefined;
-  const renderTask = page.render({ canvasContext: ctx, viewport, transform });
-  await renderTask.promise;
-  return viewport;
+      if (target.width !== off.width || target.height !== off.height) {
+        target.width = off.width;
+        target.height = off.height;
+      }
+      target.getContext('2d', { alpha: false })?.drawImage(off, 0, 0);
+      // Display size == exactly canvas pixels / dpr, so no resampling (unless the budget capped it).
+      const limited = outputScale < dpr;
+      target.style.width = `${limited ? viewport.width : off.width / dpr}px`;
+      target.style.height = `${limited ? viewport.height : off.height / dpr}px`;
+      off.width = off.height = 0; // free the bitmap now rather than at the next GC
+    },
+  });
 }
 
 interface PdfJsFontInfo {
@@ -82,7 +107,24 @@ interface RunAccumulator {
 
 /** Extracts editable text runs from a page, merging adjacent glyph fragments (words) that share
  * formatting and sit on the same baseline into single editable runs (roughly: sentences/phrases). */
-export async function extractTextRuns(page: PDFPageProxy, pageIndex: number, pageId: string): Promise<TextRun[]> {
+const textRunCache = new WeakMap<PDFPageProxy, Map<string, Promise<TextRun[]>>>();
+
+/** Text runs of a page, computed once per (page, id) -- they're in PDF units, so zooming never
+ * needs them again. */
+export function extractTextRuns(page: PDFPageProxy, pageIndex: number, pageId: string): Promise<TextRun[]> {
+  let byId = textRunCache.get(page);
+  if (!byId) textRunCache.set(page, (byId = new Map()));
+  const key = `${pageIndex}:${pageId}`;
+  let p = byId.get(key);
+  if (!p) {
+    p = computeTextRuns(page, pageIndex, pageId);
+    p.catch(() => byId!.delete(key));
+    byId.set(key, p);
+  }
+  return p;
+}
+
+async function computeTextRuns(page: PDFPageProxy, pageIndex: number, pageId: string): Promise<TextRun[]> {
   const content = await page.getTextContent();
   const styles = content.styles as Record<string, { fontFamily: string }>;
   const runs: TextRun[] = [];

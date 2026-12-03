@@ -23,14 +23,28 @@ export function PageViewer() {
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    // Wheel events can fire 100+ times a second; fold them into one zoom change per frame.
+    let pending = 1;
+    let anchor = { clientX: 0, clientY: 0 };
+    let raf = 0;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0015));
-      zoomTo(useDocStore.getState().zoom * factor, { clientX: e.clientX, clientY: e.clientY });
+      pending *= Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0015));
+      anchor = { clientX: e.clientX, clientY: e.clientY };
+      if (!raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const f = pending;
+          pending = 1;
+          zoomTo(useDocStore.getState().zoom * f, anchor);
+        });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   useEffect(() => {

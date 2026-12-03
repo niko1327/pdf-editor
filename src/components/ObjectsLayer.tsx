@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useDocStore } from '../store/documentStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useDragMove } from '../hooks/useDragMove';
 import { rgbToCss } from '../lib/pdfEngine';
 import { AddedTextBox } from './AddedTextBox';
@@ -18,7 +19,6 @@ interface Props {
 
 export function ObjectsLayer({ pageMeta, frame, rotation, zoom }: Props) {
   const tool = useDocStore((s) => s.tool);
-  const edits = useDocStore((s) => s.edits);
   const addText = useDocStore((s) => s.addText);
   const addAnnotation = useDocStore((s) => s.addAnnotation);
   const draftText = useDocStore((s) => s.draftText);
@@ -32,9 +32,10 @@ export function ObjectsLayer({ pageMeta, frame, rotation, zoom }: Props) {
   const pendingImagePos = useRef<{ x: number; y: number } | null>(null);
   const [drawing, setDrawing] = useState<{ x: number; y: number; w: number; h: number; points: { x: number; y: number }[] } | null>(null);
 
-  const texts = Object.values(edits.addedTexts).filter((t) => t.pageId === pageMeta.id);
-  const images = Object.values(edits.addedImages).filter((i) => i.pageId === pageMeta.id);
-  const annotations = Object.values(edits.annotations).filter((a) => a.pageId === pageMeta.id);
+  // Only this page's objects, compared item by item, so other pages' edits don't re-render this one.
+  const texts = useDocStore(useShallow((s) => Object.values(s.edits.addedTexts).filter((t) => t.pageId === pageMeta.id)));
+  const images = useDocStore(useShallow((s) => Object.values(s.edits.addedImages).filter((i) => i.pageId === pageMeta.id)));
+  const annotations = useDocStore(useShallow((s) => Object.values(s.edits.annotations).filter((a) => a.pageId === pageMeta.id)));
 
   const clientToPdf = (clientX: number, clientY: number) => {
     const rect = layerRef.current!.getBoundingClientRect();
